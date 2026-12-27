@@ -1,0 +1,3558 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Way Betung Bumindo — Manajemen Pengantaran Air Bersih</title>
+
+  <!-- PWA Meta & Icons -->
+  <meta name="theme-color" content="#0c4a6e" />
+  <meta name="description" content="Sistem Manajemen Pengantaran Air Bersih Way Betung Bumindo" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Way Betung" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet.js + OpenStreetMap CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .bos-mode-typography {
+      font-size: 1.08rem;
+      line-height: 1.65;
+    }
+    #leafletMap {
+      height: 460px;
+      width: 100%;
+      border-radius: 0.75rem;
+      z-index: 10;
+    }
+    @media (max-width: 640px) {
+      #leafletMap {
+        height: 340px;
+      }
+    }
+    .custom-marker-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      font-weight: 800;
+      color: #fff;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.28);
+      border: 2.5px solid #ffffff;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Banner Peringatan jika API_URL belum diisi oleh pemilik -->
+  <div id="unconfiguredApiBanner" class="hidden bg-amber-600 text-white text-xs sm:text-sm px-4 py-2.5 text-center font-semibold">
+    Mode Demo Lokal Aktif: Variabel <code class="bg-amber-800/60 px-1.5 py-0.5 rounded font-mono">API_URL</code> di <b>index.html</b> masih belum diisi URL Web App Google Apps Script Anda.
+  </div>
+
+  <!-- Loading Overlay Global -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl px-6 py-5 flex items-center gap-4 max-w-sm w-full">
+      <div class="w-8 h-8 border-4 border-sky-700 border-t-transparent rounded-full animate-spin shrink-0"></div>
+      <div class="min-w-0">
+        <p id="loadingText" class="font-bold text-slate-800 text-base truncate">Memuat data...</p>
+        <p class="text-xs text-slate-500">Mohon tunggu sebentar</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toastBox" class="fixed bottom-5 right-5 left-5 sm:left-auto sm:w-96 z-50 hidden transition-all duration-300">
+    <div id="toastInner" class="rounded-xl shadow-lg px-4 py-3.5 text-sm font-semibold flex items-start justify-between gap-3 bg-slate-900 text-white">
+      <span id="toastMsg">Berhasil</span>
+      <button onclick="hideToast()" class="opacity-75 hover:opacity-100 font-bold text-base leading-none">&times;</button>
+    </div>
+  </div>
+
+  <!-- Modal Lihat Foto Bukti -->
+  <div id="photoModal" class="fixed inset-0 bg-slate-900/75 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b flex items-center justify-between bg-slate-50">
+        <h3 id="photoModalTitle" class="font-bold text-slate-800 truncate pr-2">Foto Bukti Pengantaran</h3>
+        <button onclick="closePhotoModal()" class="text-slate-500 hover:text-slate-800 text-2xl leading-none font-bold">&times;</button>
+      </div>
+      <div class="p-4 flex flex-col items-center justify-center bg-slate-100 min-h-[240px]">
+        <img id="photoModalImg" src="" alt="Foto Bukti" class="max-h-[65vh] w-auto rounded-lg shadow object-contain hidden" />
+        <a id="photoModalExternalLink" href="#" target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-semibold text-sm">
+          Buka Foto Ukuran Penuh di Tab Baru
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       HEADER NAVIGASI ADMIN (DISEMBUNYIKAN TOTAL PADA ?orderId=XXX & ?role=bos)
+       ======================================================================== -->
+  <header id="topRoleBar" class="bg-sky-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="./logo.png" alt="Logo Way Betung Bumindo" class="w-11 h-11 rounded-xl bg-white p-0.5 object-contain shadow shrink-0" />
+        <div class="min-w-0">
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-tight truncate">Way Betung Bumindo</h1>
+          <p class="text-xs text-sky-200 truncate">Sistem Manajemen Air Bersih</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Tombol Install PWA (Muncul otomatis saat browser mendukung install) -->
+        <button id="btnInstallPwaAdmin" onclick="triggerInstallPwa()" class="hidden px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-extrabold shadow transition">
+          📲 Install App
+        </button>
+
+        <!-- Tab Switcher 3 Role (Hanya tampil saat masuk dari halaman utama Admin) -->
+        <div id="roleSwitcherTabs" class="flex items-center bg-sky-950/75 p-1 rounded-xl gap-1 text-xs sm:text-sm">
+          <button id="btnRoleAdmin" onclick="switchRole('admin')" class="px-3 py-1.5 rounded-lg font-bold transition">
+            Admin
+          </button>
+          <button id="btnRoleBos" onclick="switchRole('bos')" class="px-3 py-1.5 rounded-lg font-bold transition">
+            Mode Bos
+          </button>
+          <button id="btnRoleSupir" onclick="switchRole('supir')" class="px-3 py-1.5 rounded-lg font-bold transition">
+            Mode Supir
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- KARTU SETUP DATABASE (Muncul otomatis jika 7 Sheet belum dibuat) -->
+  <section id="setupPromptSection" class="hidden max-w-2xl mx-auto my-10 px-4">
+    <div class="bg-white rounded-2xl shadow-lg border border-sky-100 p-6 sm:p-8 text-center">
+      <img src="./logo.png" alt="Way Betung Bumindo" class="w-20 h-20 mx-auto rounded-2xl object-contain mb-4 shadow-sm border" />
+      <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 mb-2">Inisialisasi Database Google Sheets</h2>
+      <p class="text-slate-600 text-sm sm:text-base mb-6">
+        Beberapa tab sheet belum ditemukan di Spreadsheet ini. Klik tombol di bawah untuk menjalankan
+        <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-sky-800">setupDatabase()</code>
+        agar ke-7 sheet beserta format header dan data contoh awal langsung dibuat otomatis.
+      </p>
+      <button onclick="triggerSetupDatabase()" class="px-6 py-3.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold shadow-md transition">
+        Jalankan Setup 7 Sheet &amp; Data Contoh Sekarang
+      </button>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       1. TAMPILAN MODE ADMIN (DEFAULT)
+       ======================================================================== -->
+  <main id="viewAdmin" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- Bar Kontrol Tanggal & Sub-Menu Admin -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <!-- Sub-Tab Menu Admin -->
+      <div class="flex flex-wrap gap-1.5">
+        <button onclick="switchAdminTab('order')" id="tabBtn_order" class="admin-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+          1. Input &amp; Order
+        </button>
+        <button onclick="switchAdminTab('setoran')" id="tabBtn_setoran" class="admin-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+          2. Setoran Supir
+        </button>
+        <button onclick="switchAdminTab('pengeluaran')" id="tabBtn_pengeluaran" class="admin-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+          3. Pengeluaran
+        </button>
+        <button onclick="switchAdminTab('absensi')" id="tabBtn_absensi" class="admin-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+          4. Absensi Supir
+        </button>
+        <button onclick="switchAdminTab('peta')" id="tabBtn_peta" class="admin-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+          5. Peta &amp; Sumber Air
+        </button>
+        <button onclick="switchAdminTab('laporan')" id="tabBtn_laporan" class="admin-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+          6. Laporan Keuangan
+        </button>
+      </div>
+
+      <!-- Filter Tanggal Operasional + Salin Link Bos + Refresh -->
+      <div class="flex flex-wrap items-center gap-2 border-t xl:border-t-0 pt-2.5 xl:pt-0">
+        <label class="text-xs font-bold text-slate-500 uppercase">Tanggal:</label>
+        <input type="date" id="adminFilterDate" onchange="reloadDashboardData()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-sky-600 outline-none" />
+        <button onclick="setTodayAndReload()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+          Hari Ini
+        </button>
+        <button onclick="copyBosLink()" title="Salin link khusus pantauan Bos (?role=bos)" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold">
+          🔗 Link Bos
+        </button>
+        <button onclick="reloadDashboardData()" class="px-3.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold">
+          ↻ Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Ringkasan Cepat Operasional Hari Ini (Admin) -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Order Tanggal Ini</p>
+        <p id="admStatOrder" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+        <p id="admStatOrderSub" class="text-xs text-slate-500 mt-0.5">0 selesai • 0 jalan</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Omzet Penjualan</p>
+        <p id="admStatOmzet" class="text-xl sm:text-2xl font-extrabold text-sky-800 mt-1">Rp 0</p>
+        <p class="text-xs text-slate-500 mt-0.5">Total Harga Jual</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Sisa Belum Disetor</p>
+        <p id="admStatBelumSetor" class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">Rp 0</p>
+        <p class="text-xs text-slate-500 mt-0.5">Wajib ditagih ke supir</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-xs font-bold text-slate-500 uppercase">Pengeluaran Bos</p>
+        <p id="admStatPengeluaran" class="text-xl sm:text-2xl font-extrabold text-rose-600 mt-1">Rp 0</p>
+        <p class="text-xs text-slate-500 mt-0.5">Bensin, Makan &amp; Lainnya</p>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         SUB-TAB ADMIN 1: FORM INPUT ORDER & DAFTAR ORDER HARIAN
+         ==================================================================== -->
+    <div id="adminPane_order" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- KOLOM KIRI: FORM INPUT ORDER BARU -->
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-sky-800 text-white px-5 py-4 flex items-center justify-between">
+            <div>
+              <h2 class="font-extrabold text-base sm:text-lg">Input Order Pengantaran</h2>
+              <p class="text-xs text-sky-100">Deteksi otomatis Link Google Maps, jarak sumber air &amp; bagi hasil</p>
+            </div>
+            <span class="text-2xl">📝</span>
+          </div>
+
+          <form id="formCreateOrder" onsubmit="handleCreateOrder(event)" class="p-5 space-y-4">
+
+            <!-- PILIH PELANGGAN TETAP + TOMBOL PELANGGAN BARU -->
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">1. Data Pelanggan</label>
+                <button type="button" id="btnToggleNewCustomer" onclick="toggleNewCustomerMode()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                  + Pelanggan Baru
+                </button>
+              </div>
+
+              <!-- Pencarian Cepat Dropdown Pelanggan Tetap -->
+              <div id="existingCustomerPicker" class="space-y-2">
+                <input
+                  type="text"
+                  id="searchPelangganInput"
+                  oninput="filterPelangganOptions()"
+                  placeholder="🔍 Ketik cari nama / alamat / WA pelanggan..."
+                  class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-sky-600 outline-none bg-white"
+                />
+                <select
+                  id="selectPelanggan"
+                  onchange="onSelectPelangganChange()"
+                  class="w-full max-w-full min-w-0 truncate border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-white focus:ring-2 focus:ring-sky-600 outline-none"
+                >
+                  <option value="">-- Pilih Pelanggan Tetap --</option>
+                </select>
+              </div>
+
+              <!-- Banner Mode Pelanggan Baru -->
+              <div id="newCustomerBadge" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800 flex items-center justify-between">
+                <span class="font-bold">Mode Input Pelanggan Baru Aktif</span>
+                <button type="button" onclick="toggleNewCustomerMode(false)" class="underline font-bold text-emerald-900">Pilih Pelanggan Lama</button>
+              </div>
+
+              <!-- Detail Pelanggan -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pelanggan *</label>
+                  <input type="text" id="ordNamaPelanggan" required placeholder="Contoh: Bu Hj. Sari" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">No. WhatsApp Pelanggan (Boleh 08...)</label>
+                  <input type="text" id="ordWaPelanggan" placeholder="0812xxxxxxxx" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Link Google Maps Lokasi Pelanggan</label>
+                  <input
+                    type="text"
+                    id="ordMapsPelanggan"
+                    oninput="onPelangganMapsInputChanged()"
+                    placeholder="Tempel https://maps.app.goo.gl/... atau link Google Maps panjang"
+                    class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm bg-white"
+                  />
+                  <p id="mapsResolveStatusText" class="text-[11px] text-slate-500 mt-1">
+                    Mendukung link pendek <b>maps.app.goo.gl</b> maupun link panjang Google Maps.
+                  </p>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Patokan Alamat Lengkap</label>
+                  <input type="text" id="ordPatokanAlamat" placeholder="Jl. Merdeka No. 45, pagar hijau dekat masjid" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Posisi Tandon Air</label>
+                  <input type="text" id="ordPosisiTandon" placeholder="Contoh: Atas dak lantai 2 (selang 15m)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white" />
+                </div>
+              </div>
+
+              <!-- Tombol Simpan Sekali ke Master Pelanggan -->
+              <div id="saveNewCustomerActionBox" class="hidden pt-1">
+                <button type="button" onclick="handleSavePelangganBaru()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                  💾 Simpan Pelanggan Ini ke Sheet Pelanggan (Simpan 1x Saja)
+                </button>
+              </div>
+            </div>
+
+            <!-- PILIH KAPASITAS & ARMADA -->
+            <div class="space-y-3">
+              <label class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide">2. Kapasitas &amp; Armada</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="selectKapasitas('1 Kubik')" id="kapBtn_1" class="kap-btn py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition">
+                  1 Kubik
+                  <span class="block text-[10px] font-medium opacity-80">Mobil Kecil</span>
+                </button>
+                <button type="button" onclick="selectKapasitas('2 Kubik')" id="kapBtn_2" class="kap-btn py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition">
+                  2 Kubik
+                  <span class="block text-[10px] font-medium opacity-80">Mobil Kecil</span>
+                </button>
+                <button type="button" onclick="selectKapasitas('8 Kubik')" id="kapBtn_8" class="kap-btn py-2.5 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition">
+                  8 Kubik
+                  <span class="block text-[10px] font-medium opacity-80">Truk Tangki</span>
+                </button>
+              </div>
+              <input type="hidden" id="ordKapasitas" value="2 Kubik" />
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">
+                  Pilih Armada <span id="armadaFilterLabel" class="text-sky-700 font-bold">(Filter Otomatis: Tipe Kecil)</span>
+                </label>
+                <select id="ordArmada" onchange="onArmadaChange()" required class="w-full max-w-full min-w-0 truncate border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-white">
+                </select>
+              </div>
+            </div>
+
+            <!-- PILIH SUPIR TETAP ATAU SUPIR PENGGANTI / DADAKAN -->
+            <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <label class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide">3. Penugasan Supir</label>
+              <select id="ordSelectSupir" onchange="onSupirSelectChange()" class="w-full max-w-full min-w-0 truncate border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-white">
+              </select>
+
+              <div id="dadakanSupirBox" class="hidden pt-1 space-y-2">
+                <div>
+                  <label class="block text-xs font-semibold text-amber-800 mb-1">Nama Supir Pengganti / Dadakan *</label>
+                  <input type="text" id="ordNamaSupirManual" placeholder="Ketik nama supir pengganti" class="w-full border border-amber-300 rounded-xl px-3 py-2 text-sm font-semibold bg-amber-50/50" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">No. WhatsApp Supir (Boleh ketik 08...)</label>
+                <input type="text" id="ordWaSupir" required placeholder="0813xxxxxxxx" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono bg-white" />
+              </div>
+            </div>
+
+            <!-- SUMBER AIR (REKOMENDASI OTOMATIS RUMUS HAVERSINE) -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide">4. Sumber Air Pengisian</label>
+                <span id="haversineBadge" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full hidden">
+                  ⭐ Terdekat Otomatis
+                </span>
+              </div>
+              <select id="ordSumberAir" onchange="recalculateOrderFinancials()" required class="w-full max-w-full min-w-0 truncate border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-white">
+              </select>
+              <p class="text-[11px] text-slate-500">
+                Jarak dihitung otomatis memakai rumus Haversine dari Link Google Maps pelanggan ke Sumber Air.
+              </p>
+            </div>
+
+            <!-- HITUNG OTOMATIS KEUANGAN PER TRANSAKSI -->
+            <div class="bg-sky-50/80 border border-sky-200 rounded-xl p-3.5 space-y-3">
+              <label class="block text-xs font-extrabold text-sky-900 uppercase tracking-wide">5. Hitungan Transaksi (Rp)</label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Harga Jual</label>
+                  <input type="number" id="ordHargaJual" oninput="recalculateBagianBosOnly()" required min="0" step="500" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-extrabold text-slate-800 bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Biaya Isi Air</label>
+                  <input type="number" id="ordBiayaIsi" oninput="recalculateBagianBosOnly()" required min="0" step="500" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-rose-700 bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Bagi Hasil Supir</label>
+                  <input type="number" id="ordBagiHasil" oninput="onManualBagiHasilInput()" required min="0" step="500" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-amber-700 bg-white" />
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-sky-200 flex items-center justify-between">
+                <span class="text-xs font-bold text-sky-950">Bagian Bersih Bos (Wajib Setor):</span>
+                <span id="ordBagianBosDisplay" class="text-lg font-extrabold text-emerald-700">Rp 0</span>
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 px-5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-sm sm:text-base shadow-md transition">
+              ✅ Simpan Order &amp; Siapkan Pesan WA Supir
+            </button>
+          </form>
+
+          <!-- KOTAK SUKSES SIMPAN ORDER & TOMBOL KIRIM WA SUPIR -->
+          <div id="waSuccessCard" class="hidden mx-5 mb-5 p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span class="inline-block px-2 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-extrabold uppercase">Order Tersimpan</span>
+                <h3 id="waCardOrderId" class="font-extrabold text-emerald-950 text-base mt-1 truncate">ORD-XXXX</h3>
+              </div>
+              <button onclick="document.getElementById('waSuccessCard').classList.add('hidden')" class="text-emerald-700 font-bold text-lg">&times;</button>
+            </div>
+
+            <a id="btnSendWaDirect" href="#" target="_blank" rel="noopener" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow flex items-center justify-center gap-2 transition">
+              <span>📲</span> Kirim ke WA Supir Sekarang
+            </a>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="copyLastWaMessage()" class="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold">
+                📋 Salin Teks Pesan WA
+              </button>
+              <button type="button" onclick="previewLastOrderAsSupir()" class="flex-1 py-2 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">
+                🚚 Tes Buka Layar Supir
+              </button>
+            </div>
+
+            <details class="text-xs text-slate-700">
+              <summary class="cursor-pointer font-bold text-emerald-900">Lihat Pratinjau Isi Pesan WA</summary>
+              <pre id="waMessagePreview" class="mt-2 p-2.5 rounded-xl bg-white border border-emerald-200 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed"></pre>
+            </details>
+          </div>
+        </div>
+
+        <!-- KOLOM KANAN: DAFTAR ORDER HARI INI -->
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-extrabold text-slate-800 text-base sm:text-lg">Daftar Order Pengantaran</h2>
+              <p id="orderListDateLabel" class="text-xs text-slate-500">Memuat daftar order...</p>
+            </div>
+            <span id="orderCountBadge" class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 font-extrabold text-xs">
+              0 Order
+            </span>
+          </div>
+
+          <div id="adminOrdersContainer" class="divide-y divide-slate-200"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         SUB-TAB ADMIN 2: KELOLA SETORAN HARIAN SUPIR
+         ==================================================================== -->
+    <div id="adminPane_setoran" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="font-extrabold text-slate-800 text-lg">Rekap &amp; Penagihan Setoran Supir</h2>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+          Nominal Wajib Setor ke Bos per ritase = <b>Harga Jual &minus; Biaya Isi Air &minus; Bagi Hasil Supir</b>.
+        </p>
+        <div id="adminSetoranCards" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200">
+          <h3 class="font-extrabold text-slate-800 text-base">Rincian Status Setoran Per Order</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-extrabold border-b">
+              <tr>
+                <th class="px-4 py-3">ID &amp; Pelanggan</th>
+                <th class="px-4 py-3">Supir &amp; Mobil</th>
+                <th class="px-4 py-3 text-right">Harga Jual</th>
+                <th class="px-4 py-3 text-right">Isi Air &amp; Supir</th>
+                <th class="px-4 py-3 text-right">Wajib Setor Bos</th>
+                <th class="px-4 py-3 text-center">Status Setoran</th>
+              </tr>
+            </thead>
+            <tbody id="adminSetoranTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         SUB-TAB ADMIN 3: CATAT PENGELUARAN HARIAN (TANGGUNGAN BOS)
+         ==================================================================== -->
+    <div id="adminPane_pengeluaran" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-rose-700 text-white px-5 py-4">
+          <h2 class="font-extrabold text-base sm:text-lg">Input Pengeluaran Harian</h2>
+          <p class="text-xs text-rose-100">Bensin, Uang Makan &amp; Operasional Tanggungan Bos</p>
+        </div>
+        <form id="formPengeluaran" onsubmit="handleSavePengeluaran(event)" class="p-5 space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
+            <input type="date" id="expTanggal" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Armada Mobil</label>
+              <select id="expArmada" class="w-full max-w-full min-w-0 truncate border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Supir</label>
+              <input type="text" id="expSupir" list="datalistSupirAll" placeholder="Pilih / ketik nama supir" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" />
+              <datalist id="datalistSupirAll"></datalist>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Bensin (Rp)</label>
+              <input type="number" id="expBensin" min="0" step="1000" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Uang Makan (Rp)</label>
+              <input type="number" id="expMakan" min="0" step="1000" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Lainnya (Rp)</label>
+              <input type="number" id="expLainnya" min="0" step="1000" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Catatan Tambahan</label>
+            <input type="text" id="expCatatan" placeholder="Contoh: Isi solar full / tambal ban" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow transition">
+            💾 Simpan Pengeluaran Harian
+          </button>
+        </form>
+      </div>
+
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="font-extrabold text-slate-800 text-base">Catatan Pengeluaran Tanggal Ini</h3>
+          <span id="expTotalBadge" class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-extrabold text-xs">Total: Rp 0</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-extrabold border-b">
+              <tr>
+                <th class="px-4 py-3">Armada &amp; Supir</th>
+                <th class="px-4 py-3 text-right">Bensin</th>
+                <th class="px-4 py-3 text-right">Uang Makan</th>
+                <th class="px-4 py-3 text-right">Lainnya</th>
+                <th class="px-4 py-3">Catatan</th>
+                <th class="px-3 py-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="adminPengeluaranTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         SUB-TAB ADMIN 4: CATAT ABSENSI SUPIR TETAP
+         ==================================================================== -->
+    <div id="adminPane_absensi" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-indigo-700 text-white px-5 py-4">
+          <h2 class="font-extrabold text-base sm:text-lg">Catat Absensi Supir Tetap</h2>
+          <p class="text-xs text-indigo-100">Pencatatan izin/sakit/libur &amp; siapa supir penggantinya</p>
+        </div>
+        <form id="formAbsensi" onsubmit="handleSaveAbsensi(event)" class="p-5 space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Tidak Masuk</label>
+            <input type="date" id="absTanggal" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Nama Supir Tetap *</label>
+            <select id="absNamaSupir" required class="w-full max-w-full min-w-0 truncate border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Keterangan *</label>
+            <select id="absKeterangan" required class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold bg-white">
+              <option value="Sakit">Sakit</option>
+              <option value="Izin">Izin Keperluan Keluarga</option>
+              <option value="Tanpa Keterangan (Alpha)">Tanpa Keterangan (Alpha)</option>
+              <option value="Libur / Cuti">Libur / Cuti</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Supir Pengganti (Opsional)</label>
+            <input type="text" id="absSupirPengganti" placeholder="Ketik nama supir cadangan/dadakan" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow transition">
+            💾 Simpan Catatan Absensi
+          </button>
+        </form>
+      </div>
+
+      <div class="lg:col-span-7 space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+          <h3 class="font-extrabold text-slate-800 text-base">Ringkasan Tidak Masuk Supir Tetap (Bulan Ini)</h3>
+          <div id="adminRekapAbsenCards" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200">
+            <h3 class="font-extrabold text-slate-800 text-sm">Riwayat Catatan Absensi Bulan Ini</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-extrabold border-b">
+                <tr>
+                  <th class="px-4 py-3">Tanggal</th>
+                  <th class="px-4 py-3">Supir Tetap</th>
+                  <th class="px-4 py-3">Keterangan</th>
+                  <th class="px-4 py-3">Supir Pengganti</th>
+                  <th class="px-3 py-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="adminAbsensiTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         SUB-TAB ADMIN 5: PETA LEAFLET, KELOLA SUMBER AIR (LINK MAPS) & SLOT GPS
+         ==================================================================== -->
+    <div id="adminPane_peta" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-extrabold text-slate-800 text-lg">Peta Titik Sumber Air, Order Hari Ini &amp; Armada</h2>
+            <p class="text-xs text-slate-500">Titik otomatis diekstrak dari Link Google Maps Pelanggan &amp; Sumber Air</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="refreshLiveGpsTraccar(false)" class="px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold shadow-sm">
+              📡 Cek Live GPS Traccar
+            </button>
+            <button onclick="refreshLiveGpsTraccar(true)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold">
+              🚚 Simulasi Marker GPS Armada
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 text-xs font-bold text-slate-700 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200">
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-blue-700 inline-block"></span> Sumber Air</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-amber-500 inline-block"></span> Order Menunggu / Mengisi</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-sky-500 inline-block"></span> Menuju Konsumen</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-emerald-600 inline-block"></span> Order Selesai</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-purple-700 inline-block"></span> Posisi GPS Armada</span>
+        </div>
+
+        <div id="leafletMap" class="border border-slate-300"></div>
+
+        <!-- Slot Integrasi GPS Armada -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+          <h3 class="font-extrabold text-slate-800 text-sm">Slot Integrasi GPS Mobil (Sheet Armada &rarr; Kolom ID_GPS)</h3>
+          <p id="gpsStatusText" class="text-xs text-slate-500 mb-3">Siap disambungkan ke API Server Traccar saat perangkat GPS Concox / Wanway terpasang.</p>
+          <div id="gpsArmadaList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Kelola / Tambah Sumber Air dengan Link Google Maps -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-blue-800 text-white px-5 py-3.5">
+            <h3 class="font-extrabold text-base">Tambah / Update Sumber Air</h3>
+            <p class="text-xs text-blue-100">Gunakan Link Google Maps (pendek / panjang)</p>
+          </div>
+          <form id="formSumberAir" onsubmit="handleSaveSumberAir(event)" class="p-5 space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Nama Sumber Air *</label>
+              <input type="text" id="smbNama" required placeholder="Contoh: Sumber Mata Air Way Betung 1" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Link Google Maps Sumber Air *</label>
+              <input type="text" id="smbLinkMaps" required placeholder="https://maps.app.goo.gl/... atau link panjang" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Biaya 1K (Rp)</label>
+                <input type="number" id="smbBiaya1K" min="0" step="500" value="20000" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Biaya 2K (Rp)</label>
+                <input type="number" id="smbBiaya2K" min="0" step="500" value="35000" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Biaya 8K (Rp)</label>
+                <input type="number" id="smbBiaya8K" min="0" step="500" value="120000" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-sm font-bold" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-sm shadow transition">
+              💾 Simpan Sumber Air
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200">
+            <h3 class="font-extrabold text-slate-800 text-base">Daftar Sumber Air Terdaftar</h3>
+          </div>
+          <div id="adminSumberAirList" class="divide-y divide-slate-200"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         SUB-TAB ADMIN 6: LAPORAN KEUANGAN (HARIAN / BULANAN / TAHUNAN JAN-DES)
+         ==================================================================== -->
+    <div id="adminPane_laporan" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h2 class="font-extrabold text-slate-800 text-lg">Laporan Keuangan &amp; Operasional</h2>
+            <p class="text-xs text-slate-500">Filter lengkap Harian, Bulanan, dan Tahunan (Rincian Januari – Desember)</p>
+          </div>
+          <!-- Pilihan Tipe Periode Laporan Admin -->
+          <div class="flex bg-slate-100 p-1 rounded-xl gap-1 self-start">
+            <button type="button" id="admRepBtn_harian" onclick="switchReportPeriod('admin', 'harian')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold">Harian</button>
+            <button type="button" id="admRepBtn_bulanan" onclick="switchReportPeriod('admin', 'bulanan')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold">Bulanan</button>
+            <button type="button" id="admRepBtn_tahunan" onclick="switchReportPeriod('admin', 'tahunan')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold">Tahunan</button>
+          </div>
+        </div>
+
+        <!-- Kontrol Filter Sesuai Periode (Admin) -->
+        <div class="flex flex-wrap items-end gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div id="admRepFilterHarianBox">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Tanggal</label>
+            <input type="date" id="admRepDate" onchange="applyReportFilter('admin')" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold bg-white" />
+          </div>
+          <div id="admRepFilterBulananBox" class="hidden flex flex-wrap gap-2">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Bulan</label>
+              <select id="admRepMonthNum" onchange="applyReportFilter('admin')" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tahun</label>
+              <select id="admRepMonthYear" onchange="applyReportFilter('admin')" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold bg-white"></select>
+            </div>
+          </div>
+          <div id="admRepFilterTahunanBox" class="hidden">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Tahun Laporan</label>
+            <select id="admRepYearOnly" onchange="applyReportFilter('admin')" class="border border-slate-300 rounded-xl px-4 py-2 text-sm font-bold bg-white"></select>
+          </div>
+          <button type="button" onclick="applyReportFilter('admin')" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-extrabold">
+            Tampilkan Laporan
+          </button>
+        </div>
+
+        <!-- Hasil Render Laporan Admin -->
+        <div id="adminLaporanContent" class="space-y-5"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ========================================================================
+       2. TAMPILAN MODE BOS (?role=bos) - READ-ONLY, HURUF BESAR, RAMAH USIA 47 TH
+       ======================================================================== -->
+  <main id="viewBos" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-7 bos-mode-typography">
+
+    <!-- Header Branded Bos -->
+    <div class="bg-gradient-to-r from-sky-900 to-sky-800 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+      <div class="flex items-center gap-4">
+        <img src="./logo.png" alt="Way Betung Bumindo" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white p-1 object-contain shadow-md shrink-0" />
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full bg-sky-700/80 text-sky-100 text-xs sm:text-sm font-bold tracking-wide uppercase">
+            Mode Pantau Bos (Read-Only)
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold mt-1.5">Way Betung Bumindo</h2>
+          <p class="text-sky-100 text-sm sm:text-base mt-0.5">Pantauan Setoran, Order &amp; Laba Bersih Usaha</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnInstallPwaBos" onclick="triggerInstallPwa()" class="hidden px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-base shadow">
+          📲 Install Aplikasi di HP
+        </button>
+        <button onclick="reloadDashboardData()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-base shadow transition">
+          ↻ Segarkan Data
+        </button>
+      </div>
+    </div>
+
+    <!-- BAGIAN 1 BOS: UANG YANG WAJIB DISETOR TIAP SUPIR -->
+    <section class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-7 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">1. Uang Wajib Disetor Tiap Supir</h3>
+          <p id="bosDateSubtitle1" class="text-base text-slate-600">Setoran bersih hak Bos per supir pada tanggal terpilih</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-sm font-extrabold text-slate-600">Tanggal:</label>
+          <input type="date" id="bosQuickDate" onchange="onBosQuickDateChange()" class="border-2 border-slate-300 rounded-xl px-3.5 py-2 text-base font-extrabold text-slate-900" />
+        </div>
+      </div>
+      <div id="bosSetoranSupirCards" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- BAGIAN 2 BOS: PANTAUAN STATUS ORDER HARIAN -->
+    <section class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-7 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
+        <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">2. Pantauan Status Order Pengantaran</h3>
+        <span id="bosOrderCountBadge" class="px-4 py-1.5 rounded-full bg-sky-100 text-sky-900 font-extrabold text-base">0 Order</span>
+      </div>
+      <div id="bosOrdersList" class="space-y-4"></div>
+    </section>
+
+    <!-- BAGIAN 3 BOS: PUSAT LAPORAN HARIAN / BULANAN / TAHUNAN (JAN-DES) -->
+    <section class="bg-white rounded-3xl shadow-md border-2 border-sky-200 p-6 sm:p-8 space-y-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-5">
+        <div>
+          <span class="text-sm font-extrabold uppercase text-sky-700 tracking-wider">Laporan Keuangan Usaha</span>
+          <h3 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">3. Rekap Laba Bersih &amp; Absensi</h3>
+        </div>
+
+        <!-- Tombol Besar Pilihan Harian / Bulanan / Tahunan -->
+        <div class="flex flex-wrap bg-slate-100 p-1.5 rounded-2xl gap-1.5">
+          <button type="button" id="bosRepBtn_harian" onclick="switchReportPeriod('bos', 'harian')" class="px-4 py-2.5 rounded-xl text-base font-extrabold transition">
+            Harian
+          </button>
+          <button type="button" id="bosRepBtn_bulanan" onclick="switchReportPeriod('bos', 'bulanan')" class="px-4 py-2.5 rounded-xl text-base font-extrabold transition">
+            Bulanan
+          </button>
+          <button type="button" id="bosRepBtn_tahunan" onclick="switchReportPeriod('bos', 'tahunan')" class="px-4 py-2.5 rounded-xl text-base font-extrabold transition">
+            Tahunan (Jan–Des)
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Periode Ukuran Besar untuk Bos -->
+      <div class="flex flex-wrap items-end gap-3 bg-sky-50/70 p-4 rounded-2xl border border-sky-200">
+        <div id="bosRepFilterHarianBox" class="hidden">
+          <label class="block text-sm font-extrabold text-slate-700 mb-1">Pilih Tanggal Laporan</label>
+          <input type="date" id="bosRepDate" onchange="applyReportFilter('bos')" class="border-2 border-slate-300 rounded-xl px-4 py-2.5 text-base font-extrabold bg-white" />
+        </div>
+        <div id="bosRepFilterBulananBox" class="flex flex-wrap gap-3">
+          <div>
+            <label class="block text-sm font-extrabold text-slate-700 mb-1">Pilih Bulan</label>
+            <select id="bosRepMonthNum" onchange="applyReportFilter('bos')" class="border-2 border-slate-300 rounded-xl px-4 py-2.5 text-base font-extrabold bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-sm font-extrabold text-slate-700 mb-1">Pilih Tahun</label>
+            <select id="bosRepMonthYear" onchange="applyReportFilter('bos')" class="border-2 border-slate-300 rounded-xl px-4 py-2.5 text-base font-extrabold bg-white"></select>
+          </div>
+        </div>
+        <div id="bosRepFilterTahunanBox" class="hidden">
+          <label class="block text-sm font-extrabold text-slate-700 mb-1">Pilih Tahun Rekap</label>
+          <select id="bosRepYearOnly" onchange="applyReportFilter('bos')" class="border-2 border-slate-300 rounded-xl px-5 py-2.5 text-base font-extrabold bg-white"></select>
+        </div>
+        <button type="button" onclick="applyReportFilter('bos')" class="px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-base font-extrabold shadow">
+          Lihat Rekap
+        </button>
+      </div>
+
+      <!-- Konten Laporan Bos (Harian / Bulanan / Tahunan + Absensi Supir Tetap) -->
+      <div id="bosLaporanContent" class="space-y-6"></div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================
+       3. TAMPILAN MODE SUPIR (?orderId=XXX) - TANPA LOGIN, LANGSUNG DARI LINK WA
+       ======================================================================== -->
+  <main id="viewSupir" class="hidden flex-1 max-w-lg w-full mx-auto px-3 sm:px-4 py-4 space-y-4 overflow-x-hidden">
+
+    <!-- Header Branded Ringkas Khusus Saat Dibuka Langsung via Link ?orderId=XXX -->
+    <div id="supirStandaloneHeader" class="hidden bg-sky-900 text-white rounded-2xl px-4 py-3 shadow flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="./logo.png" alt="Way Betung Bumindo" class="w-10 h-10 rounded-xl bg-white p-0.5 object-contain shrink-0" />
+        <div class="min-w-0">
+          <h1 class="font-extrabold text-sm sm:text-base leading-tight truncate">Way Betung Bumindo</h1>
+          <p class="text-[11px] text-sky-200 truncate">Tugas Pengantaran Supir</p>
+        </div>
+      </div>
+      <button id="btnInstallPwaSupir" onclick="triggerInstallPwa()" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-extrabold shrink-0">
+        📲 Install
+      </button>
+    </div>
+
+    <!-- Pemilih Order Simulasi (DISEMBUNYIKAN TOTAL pada ?orderId=XXX & anti-overflow di layar HP) -->
+    <div id="supirDemoPickerBox" class="hidden w-full max-w-full overflow-hidden bg-amber-50 border border-amber-300 rounded-2xl p-3.5 space-y-2">
+      <p class="text-xs font-extrabold uppercase text-amber-900">Simulasi Layar HP Supir (Pilih Order):</p>
+      <div class="flex items-center gap-2 w-full max-w-full min-w-0">
+        <select
+          id="supirDemoSelect"
+          onchange="loadSupirOrderById(this.value)"
+          class="w-full max-w-full min-w-0 flex-1 truncate border border-amber-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold bg-white outline-none"
+        >
+          <option value="">-- Pilih ID Order --</option>
+        </select>
+        <button
+          type="button"
+          onclick="loadSupirOrderById(document.getElementById('supirDemoSelect').value)"
+          class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold"
+        >
+          Buka
+        </button>
+      </div>
+    </div>
+
+    <!-- Pesan Jika Order Tidak Ditemukan -->
+    <div id="supirNotFoundBox" class="hidden bg-white rounded-3xl shadow-sm border border-slate-200 p-7 text-center space-y-2">
+      <div class="text-4xl">🔍</div>
+      <h2 class="text-lg font-extrabold text-slate-800">Data Tugas Pengantaran Belum Dipilih</h2>
+      <p id="supirNotFoundMsg" class="text-sm text-slate-500">Pastikan Anda membuka link tugas lengkap dari pesan WhatsApp Admin.</p>
+    </div>
+
+    <!-- KONTEN UTAMA TUGAS SUPIR -->
+    <div id="supirOrderCard" class="hidden space-y-4">
+
+      <!-- KOTAK BESAR NOMINAL BAGI HASIL (OTOMATIS MUNCUL BEGITU STATUS "SELESAI") -->
+      <div id="supirRewardBox" class="hidden bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-3xl p-6 shadow-xl text-center space-y-2 border-4 border-emerald-200">
+        <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/20 text-white text-xs font-extrabold uppercase tracking-wider">
+          🎉 Pengantaran Selesai!
+        </div>
+        <p class="text-sm sm:text-base font-semibold text-emerald-50 pt-1">Bagi Hasil Anda Untuk Ritase Ini:</p>
+        <p id="supirRewardNominal" class="text-4xl sm:text-5xl font-extrabold tracking-tight py-1">Rp 0</p>
+        <p class="text-xs text-emerald-100">Terima kasih! Data jam selesai &amp; foto bukti telah tercatat otomatis.</p>
+      </div>
+
+      <!-- Header Identitas Order & Armada -->
+      <div class="bg-sky-900 text-white rounded-3xl p-5 shadow-md">
+        <div class="flex items-center justify-between gap-2">
+          <span id="supOrderId" class="font-mono text-xs bg-sky-800 px-2.5 py-1 rounded-lg font-bold text-sky-200 truncate">ORD-000</span>
+          <span id="supStatusBadge" class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-extrabold text-xs uppercase shrink-0">Menunggu</span>
+        </div>
+        <h2 id="supPelangganNama" class="text-xl sm:text-2xl font-extrabold mt-3 leading-snug break-words">-</h2>
+        <div class="mt-3 pt-3 border-t border-sky-800 grid grid-cols-2 gap-2 text-xs sm:text-sm">
+          <div>
+            <span class="text-sky-300 block text-[11px]">Kapasitas Air</span>
+            <span id="supKapasitas" class="font-extrabold text-base text-white">-</span>
+          </div>
+          <div class="min-w-0">
+            <span class="text-sky-300 block text-[11px]">Mobil &amp; Supir</span>
+            <span id="supArmadaSupir" class="font-bold text-white break-words">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detail Lokasi, Posisi Tandon & Tombol Google Maps -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase text-slate-400 tracking-wider">Sumber Pengisian Air</span>
+          <p id="supSumberAir" class="text-base font-extrabold text-sky-800 mt-0.5 break-words">-</p>
+        </div>
+
+        <div class="border-t border-slate-100 pt-3">
+          <span class="text-[11px] font-extrabold uppercase text-slate-400 tracking-wider">Alamat / Patokan Lokasi</span>
+          <p id="supPatokanAlamat" class="text-base font-bold text-slate-800 mt-0.5 leading-relaxed break-words">-</p>
+        </div>
+
+        <!-- Kotak Mencolok Posisi Tandon -->
+        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4">
+          <span class="text-xs font-extrabold uppercase text-amber-800 flex items-center gap-1.5">
+            <span>🛢️</span> POSISI TANDON PELANGGAN:
+          </span>
+          <p id="supPosisiTandon" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1 leading-snug break-words">-</p>
+        </div>
+
+        <!-- Tombol Opsional Buka Google Maps & Kontak Pelanggan -->
+        <div class="flex flex-col gap-2.5 pt-1">
+          <a id="supBtnGoogleMaps" href="#" target="_blank" rel="noopener" class="w-full py-3.5 px-4 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-base shadow flex items-center justify-center gap-2 transition">
+            <span>📍</span> Buka Google Maps Pelanggan
+          </a>
+          <div class="flex gap-2">
+            <a id="supBtnMapsSumber" href="#" target="_blank" rel="noopener" class="hidden flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs text-center">
+              🗺️ Maps Sumber Air
+            </a>
+            <a id="supBtnWaPelanggan" href="#" target="_blank" rel="noopener" class="hidden flex-1 py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs text-center">
+              📞 WA Pelanggan
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input WAJIB Foto Bukti Pengantaran (Kompresi Otomatis Max 800px JPEG 0.6) -->
+      <div id="supirPhotoCard" class="bg-white rounded-3xl shadow-sm border-2 border-sky-200 p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="font-extrabold text-slate-800 text-sm sm:text-base">Foto Bukti Pengantaran</h3>
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Wajib Saat Selesai</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Ambil foto pengisian air di lokasi konsumen (otomatis dikompres ringan)</p>
+          </div>
+          <span class="text-2xl shrink-0">📷</span>
+        </div>
+
+        <input
+          type="file"
+          id="supirFotoInput"
+          accept="image/*"
+          capture="environment"
+          onchange="handleSupirPhotoSelected(event)"
+          class="block w-full text-xs sm:text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-sky-700 file:text-white hover:file:bg-sky-800 cursor-pointer"
+        />
+
+        <div id="supirPhotoPreviewBox" class="hidden space-y-2 pt-1">
+          <img id="supirPhotoPreviewImg" src="" alt="Preview Bukti" class="w-full max-h-56 object-cover rounded-2xl border border-slate-200" />
+          <p id="supirPhotoInfoText" class="text-xs font-bold text-emerald-700">✅ Foto siap dikirim (Terkompresi otomatis)</p>
+        </div>
+
+        <div id="supirExistingPhotoBox" class="hidden pt-1">
+          <button type="button" onclick="openCurrentSupirPhoto()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-xs">
+            ✅ Foto Bukti Sudah Tersimpan (Klik Untuk Lihat)
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 TOMBOL STATUS BERURUTAN (OTOMATIS CATAT JAM) -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-3.5">
+        <div>
+          <h3 class="font-extrabold text-slate-800 text-base">Update Status Perjalanan</h3>
+          <p class="text-xs text-slate-500">Tekan tombol secara berurutan sesuai tahapan kerja saat ini:</p>
+        </div>
+
+        <div id="supirStepsContainer" class="space-y-3"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="py-5 text-center text-xs text-slate-400">
+    Way Betung Bumindo &bull; Sistem Manajemen Pengantaran Air Bersih
+  </footer>
+
+  <!-- ========================================================================
+       JAVASCRIPT APLIKASI UTAMA (GITHUB PAGES PWA -> REST API APPS SCRIPT)
+       ======================================================================== -->
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbyFi7kSAChOq2G8yBbtL377B36DyML2m3KpvbSs71_nvQdYfiWcuoxYdvngIAVqSIhHXw/exec";
+
+    const NAMA_BULAN_LIST = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    const IS_API_CONFIGURED = Boolean(
+      API_URL &&
+      API_URL !== "TEMPEL_URL_APPS_SCRIPT_DISINI" &&
+      API_URL.indexOf("http") === 0
+    );
+
+    var deferredPwaPrompt = null;
+    var mapsResolveDebounceTimer = null;
+
+    var APP_STATE = {
+      role: 'admin',
+      adminTab: 'order',
+      lockedDirectMode: false,
+      initialOrderId: '',
+      dashboard: null,
+      isNewCustomerMode: false,
+      manualBagiHasilEdited: false,
+      activePelangganCoords: null, // { lat, lng } hasil ekstraksi Link Google Maps
+      lastCreatedOrder: null,
+      lastWaMessageText: '',
+      currentSupirOrder: null,
+      pendingCompressedPhoto: '',
+      reportPeriodAdmin: 'bulanan',
+      reportPeriodBos: 'bulanan',
+      map: null,
+      sumberLayer: null,
+      orderLayer: null,
+      armadaGpsLayer: null
+    };
+
+    /* ========================================================================
+     * REGISTRASI SERVICE WORKER & TOMBOL INSTALL PWA
+     * ======================================================================== */
+    if ('serviceWorker' in navigator && window.location.protocol.indexOf('http') === 0) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('./sw.js').catch(function() {});
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', function(e) {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      ['btnInstallPwaAdmin', 'btnInstallPwaBos', 'btnInstallPwaSupir'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('hidden');
+      });
+    });
+
+    window.addEventListener('appinstalled', function() {
+      deferredPwaPrompt = null;
+      ['btnInstallPwaAdmin', 'btnInstallPwaBos', 'btnInstallPwaSupir'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      showToast('Aplikasi Way Betung Bumindo berhasil terpasang!', 'success');
+    });
+
+    function triggerInstallPwa() {
+      if (!deferredPwaPrompt) return;
+      deferredPwaPrompt.prompt();
+      deferredPwaPrompt.userChoice.then(function() {
+        deferredPwaPrompt = null;
+      });
+    }
+
+    /* ========================================================================
+     * KLIEN FETCH REST API ANTI-CORS (GET & POST text/plain;charset=utf-8)
+     * ======================================================================== */
+
+    function apiGet(action, params) {
+      if (!IS_API_CONFIGURED) {
+        return Promise.resolve(runLocalMock_(action, params || {}));
+      }
+      var qs = ['action=' + encodeURIComponent(action)];
+      if (params) {
+        Object.keys(params).forEach(function(k) {
+          if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+            qs.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k]));
+          }
+        });
+      }
+      var sep = API_URL.indexOf('?') === -1 ? '?' : '&';
+      var fullUrl = API_URL + sep + qs.join('&');
+
+      return fetch(fullUrl, { method: 'GET', redirect: 'follow' })
+        .then(function(resp) { return resp.json(); })
+        .then(function(json) {
+          if (json && json.success === false && json.message && !json.order) {
+            throw new Error(json.message);
+          }
+          return json;
+        });
+    }
+
+    function apiPost(action, payload) {
+      if (!IS_API_CONFIGURED) {
+        return new Promise(function(resolve, reject) {
+          setTimeout(function() {
+            try {
+              resolve(runLocalMock_(action, payload || {}));
+            } catch (err) {
+              reject(err);
+            }
+          }, 150);
+        });
+      }
+
+      var bodyObj = Object.assign({}, payload || {}, { action: action });
+      return fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(bodyObj),
+        redirect: 'follow'
+      })
+        .then(function(resp) { return resp.json(); })
+        .then(function(json) {
+          if (json && json.success === false) {
+            throw new Error(json.message || 'Permintaan gagal diproses server.');
+          }
+          return json;
+        });
+    }
+
+    /* ========================================================================
+     * MOCK LOKAL (Hanya aktif bila API_URL masih "TEMPEL_URL_APPS_SCRIPT_DISINI")
+     * ======================================================================== */
+    var LOCAL_MOCK_DB = (function() {
+      var d = new Date();
+      var today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      return {
+        today: today,
+        pelanggan: [
+          {
+            ID_Pelanggan: 'PLG-001',
+            Nama: 'Bu Hj. Sari (Warung Makan Barokah)',
+            No_WA: '081234567890',
+            Patokan_Alamat: 'Jl. Raya Merdeka No. 45, Samping Masjid Al-Ikhlas (Pagar Hijau)',
+            Posisi_Tandon: 'Tandon biru di atas dak lantai 2 (butuh selang panjang 15 meter)',
+            Koordinat_Maps: 'https://www.google.com/maps?q=-5.4292,105.2610',
+            Maps_Url: 'https://www.google.com/maps?q=-5.4292,105.2610',
+            Lat: -5.4292,
+            Lng: 105.2610,
+            Harga_Normal: 150000
+          }
+        ],
+        supir: [
+          { ID_Supir: 'SUP-01', Nama_Supir: 'Pak Budi', No_WA: '081311112222', Tipe: 'Tetap', Rate_1Kubik: 25000, Rate_2Kubik: 35000, Rate_8Kubik: 75000 },
+          { ID_Supir: 'SUP-02', Nama_Supir: 'Pak Agus', No_WA: '081333334444', Tipe: 'Tetap', Rate_1Kubik: 25000, Rate_2Kubik: 35000, Rate_8Kubik: 75000 }
+        ],
+        armada: [
+          { ID_Armada: 'ARM-01', Nama_Mobil: 'Gran Max 01 (BE 9101 KCL)', Tipe_Mobil: 'Kecil', Supir_Default: 'Pak Budi', ID_GPS: 'GPS-GM01' },
+          { ID_Armada: 'ARM-02', Nama_Mobil: 'Gran Max 02 (BE 9102 KCL)', Tipe_Mobil: 'Kecil', Supir_Default: 'Pak Agus', ID_GPS: 'GPS-GM02' },
+          { ID_Armada: 'ARM-03', Nama_Mobil: 'Truk Tangki 01 (BE 9801 TGK)', Tipe_Mobil: 'Tangki', Supir_Default: 'Pak Budi', ID_GPS: 'GPS-TK01' },
+          { ID_Armada: 'ARM-04', Nama_Mobil: 'Truk Tangki 02 (BE 9802 TGK)', Tipe_Mobil: 'Tangki', Supir_Default: 'Pak Agus', ID_GPS: 'GPS-TK02' }
+        ],
+        sumberAir: [
+          { ID_Sumber: 'SMB-01', Nama_Sumber: 'Sumber Mata Air Way Betung 1', Koordinat_Maps: 'https://www.google.com/maps?q=-5.4150,105.2520', Maps_Url: 'https://www.google.com/maps?q=-5.4150,105.2520', Lat: -5.4150, Lng: 105.2520, Biaya_Isi_1K: 20000, Biaya_Isi_2K: 35000, Biaya_Isi_8K: 120000 },
+          { ID_Sumber: 'SMB-02', Nama_Sumber: 'Depot Air Pegunungan Selatan', Koordinat_Maps: 'https://www.google.com/maps?q=-5.4480,105.2710', Maps_Url: 'https://www.google.com/maps?q=-5.4480,105.2710', Lat: -5.4480, Lng: 105.2710, Biaya_Isi_1K: 22000, Biaya_Isi_2K: 38000, Biaya_Isi_8K: 130000 }
+        ],
+        orders: [],
+        pengeluaran: [],
+        absensi: []
+      };
+    })();
+
+    function runLocalMock_(action, data) {
+      var db = LOCAL_MOCK_DB;
+      if (action === 'setupDatabase') return { success: true, message: 'Simulasi setupDatabase berhasil.' };
+      if (action === 'resolveMapsLink') {
+        var pt = parseLatLngClient(data.url || '');
+        return { success: !!pt, lat: pt ? pt.lat : null, lng: pt ? pt.lng : null, mapsUrl: data.url || '' };
+      }
+      if (action === 'getLiveGpsPositions') {
+        return {
+          success: true,
+          enabled: false,
+          message: 'Slot GPS Traccar siap disambungkan.',
+          vehicles: db.armada.map(function(a) { return Object.assign({}, a, { online: false, lat: null, lng: null, speedKmh: 0, lastUpdate: '' }); })
+        };
+      }
+      if (action === 'savePelanggan') {
+        var ptPlg = parseLatLngClient(data.Koordinat_Maps || '');
+        var newPlg = {
+          ID_Pelanggan: 'PLG-00' + (db.pelanggan.length + 1),
+          Nama: data.Nama,
+          No_WA: data.No_WA || '',
+          Patokan_Alamat: data.Patokan_Alamat || '',
+          Posisi_Tandon: data.Posisi_Tandon || '',
+          Koordinat_Maps: data.Koordinat_Maps || '',
+          Maps_Url: data.Koordinat_Maps || '',
+          Lat: ptPlg ? ptPlg.lat : null,
+          Lng: ptPlg ? ptPlg.lng : null,
+          Harga_Normal: Number(data.Harga_Normal || 0)
+        };
+        db.pelanggan.push(newPlg);
+        return { success: true, pelanggan: newPlg };
+      }
+      if (action === 'saveSumberAir') {
+        var ptSmb = parseLatLngClient(data.Koordinat_Maps || '');
+        var newSmb = {
+          ID_Sumber: 'SMB-0' + (db.sumberAir.length + 1),
+          Nama_Sumber: data.Nama_Sumber,
+          Koordinat_Maps: data.Koordinat_Maps || '',
+          Maps_Url: data.Koordinat_Maps || '',
+          Lat: ptSmb ? ptSmb.lat : null,
+          Lng: ptSmb ? ptSmb.lng : null,
+          Biaya_Isi_1K: Number(data.Biaya_Isi_1K || 0),
+          Biaya_Isi_2K: Number(data.Biaya_Isi_2K || 0),
+          Biaya_Isi_8K: Number(data.Biaya_Isi_8K || 0)
+        };
+        var idxS = db.sumberAir.findIndex(function(x) { return x.Nama_Sumber.toLowerCase() === data.Nama_Sumber.toLowerCase(); });
+        if (idxS >= 0) db.sumberAir[idxS] = Object.assign(db.sumberAir[idxS], newSmb);
+        else db.sumberAir.push(newSmb);
+        return { success: true, sumberAir: newSmb };
+      }
+      if (action === 'createOrder') {
+        var ptO = parseLatLngClient(data.Koordinat_Maps || '');
+        var id = 'ORD-' + (data.Tanggal || db.today).replace(/\-/g, '') + '-00' + (db.orders.length + 1);
+        var created = {
+          ID_Order: id,
+          Tanggal: data.Tanggal || db.today,
+          Pelanggan: data.Pelanggan,
+          No_WA_Pelanggan: data.No_WA_Pelanggan || '',
+          Patokan_Alamat: data.Patokan_Alamat || '',
+          Posisi_Tandon: data.Posisi_Tandon || '',
+          Maps_Pelanggan: data.Koordinat_Maps || '',
+          Lat_Pelanggan: ptO ? ptO.lat : null,
+          Lng_Pelanggan: ptO ? ptO.lng : null,
+          Kapasitas: data.Kapasitas,
+          Armada: data.Armada,
+          Supir: data.Supir,
+          No_WA_Supir: data.No_WA_Supir || '',
+          Sumber_Air: data.Sumber_Air,
+          Status: 'Menunggu',
+          Jam_Mulai: '', Jam_Isi: '', Jam_Antar: '', Jam_Selesai: '',
+          Foto_Bukti: '',
+          Harga_Jual: Number(data.Harga_Jual || 0),
+          Biaya_Isi_Air: Number(data.Biaya_Isi_Air || 0),
+          Bagi_Hasil_Supir: Number(data.Bagi_Hasil_Supir || 0),
+          Bagian_Bos: Number(data.Harga_Jual || 0) - Number(data.Biaya_Isi_Air || 0) - Number(data.Bagi_Hasil_Supir || 0),
+          Status_Setoran: 'Belum Setor'
+        };
+        db.orders.push(created);
+        return { success: true, order: created };
+      }
+      if (action === 'getOrderForSupir') {
+        var oid = String(data.orderId || '').toLowerCase();
+        var found = db.orders.find(function(x) { return x.ID_Order.toLowerCase() === oid; });
+        if (!found) return { success: false, message: 'Order tidak ditemukan.' };
+        var smb = db.sumberAir.find(function(s) { return s.Nama_Sumber === found.Sumber_Air; }) || {};
+        return { success: true, order: Object.assign({}, found, { Maps_Sumber: smb.Maps_Url || '' }) };
+      }
+      if (action === 'updateOrderStatus') {
+        var ord = db.orders.find(function(x) { return x.ID_Order === data.orderId; });
+        if (!ord) throw new Error('Order tidak ditemukan');
+        if (data.nextStatus === 'Selesai' && !data.fotoDataUrl && !ord.Foto_Bukti) {
+          throw new Error('Foto Bukti pengantaran WAJIB diambil sebelum klik Selesai.');
+        }
+        var now = new Date().toTimeString().slice(0, 8);
+        if (!data.onlyUploadPhoto) {
+          ord.Status = data.nextStatus;
+          if (data.nextStatus === 'Menuju Pengisian') ord.Jam_Mulai = now;
+          if (data.nextStatus === 'Sedang Mengisi') ord.Jam_Isi = now;
+          if (data.nextStatus === 'Menuju Konsumen') ord.Jam_Antar = now;
+          if (data.nextStatus === 'Selesai') ord.Jam_Selesai = now;
+        }
+        if (data.fotoDataUrl) ord.Foto_Bukti = data.fotoDataUrl;
+        return runLocalMock_('getOrderForSupir', { orderId: data.orderId });
+      }
+      if (action === 'updateSetoran') {
+        db.orders.forEach(function(o) {
+          if (data.orderId && o.ID_Order === data.orderId) o.Status_Setoran = data.statusSetoran;
+          else if (data.supir && data.tanggal && o.Supir === data.supir && o.Tanggal === data.tanggal) o.Status_Setoran = data.statusSetoran;
+        });
+        return { success: true };
+      }
+      if (action === 'savePengeluaran') {
+        db.pengeluaran.push({
+          ID_Pengeluaran: 'EXP-' + (db.pengeluaran.length + 1),
+          Tanggal: data.Tanggal || db.today,
+          Armada: data.Armada,
+          Supir: data.Supir,
+          Bensin: Number(data.Bensin || 0),
+          Uang_Makan: Number(data.Uang_Makan || 0),
+          Lainnya: Number(data.Lainnya || 0),
+          Total: Number(data.Bensin || 0) + Number(data.Uang_Makan || 0) + Number(data.Lainnya || 0),
+          Catatan: data.Catatan || ''
+        });
+        return { success: true };
+      }
+      if (action === 'deletePengeluaran') {
+        db.pengeluaran = db.pengeluaran.filter(function(e) { return e.ID_Pengeluaran !== data.idPengeluaran; });
+        return { success: true };
+      }
+      if (action === 'saveAbsensi') {
+        db.absensi.push({
+          ID_Absen: 'ABS-' + (db.absensi.length + 1),
+          Tanggal: data.Tanggal || db.today,
+          Nama_Supir: data.Nama_Supir,
+          Keterangan: data.Keterangan,
+          Supir_Pengganti: data.Supir_Pengganti || ''
+        });
+        return { success: true };
+      }
+      if (action === 'deleteAbsensi') {
+        db.absensi = db.absensi.filter(function(a) { return a.ID_Absen !== data.idAbsen; });
+        return { success: true };
+      }
+      if (action === 'getInitialData' || action === 'getLaporan') {
+        var fDate = data.filterDate || db.today;
+        var fMonth = data.filterMonth || fDate.slice(0, 7);
+        var fYear = data.filterYear || fMonth.slice(0, 4);
+
+        function calc(oa, ea) {
+          var omz = 0, isi = 0, bh = 0, bb = 0, sel = 0, ben = 0, mak = 0, lai = 0;
+          oa.forEach(function(o) { omz += o.Harga_Jual; isi += o.Biaya_Isi_Air; bh += o.Bagi_Hasil_Supir; bb += o.Bagian_Bos; if (o.Status === 'Selesai') sel++; });
+          ea.forEach(function(e) { ben += e.Bensin; mak += e.Uang_Makan; lai += e.Lainnya; });
+          return {
+            Total_Order: oa.length, Order_Selesai: sel, Order_Proses: oa.length - sel,
+            Omzet: omz, Biaya_Isi_Air: isi, Total_Bagi_Hasil_Supir: bh, Total_Bagian_Bos_Sebelum_Bensin: bb,
+            Total_Bensin: ben, Total_Uang_Makan: mak, Total_Bensin_Dan_Makan: ben + mak,
+            Total_Pengeluaran_Lainnya: lai, Total_Pengeluaran: ben + mak + lai,
+            Laba_Bersih_Bos: omz - isi - bh - (ben + mak + lai)
+          };
+        }
+
+        var ordDay = db.orders.filter(function(o) { return o.Tanggal === fDate; });
+        var expDay = db.pengeluaran.filter(function(e) { return e.Tanggal === fDate; });
+        var ordMon = db.orders.filter(function(o) { return o.Tanggal.slice(0, 7) === fMonth; });
+        var expMon = db.pengeluaran.filter(function(e) { return e.Tanggal.slice(0, 7) === fMonth; });
+        var absMon = db.absensi.filter(function(a) { return a.Tanggal.slice(0, 7) === fMonth; });
+        var ordYr = db.orders.filter(function(o) { return o.Tanggal.slice(0, 4) === fYear; });
+        var expYr = db.pengeluaran.filter(function(e) { return e.Tanggal.slice(0, 4) === fYear; });
+        var absYr = db.absensi.filter(function(a) { return a.Tanggal.slice(0, 4) === fYear; });
+
+        var perBulan = [];
+        for (var m = 1; m <= 12; m++) {
+          var mm = ('0' + m).slice(-2);
+          var ym = fYear + '-' + mm;
+          var rM = calc(
+            ordYr.filter(function(o) { return o.Tanggal.slice(0, 7) === ym; }),
+            expYr.filter(function(e) { return e.Tanggal.slice(0, 7) === ym; })
+          );
+          perBulan.push(Object.assign({ Bulan_Index: m, Bulan_Kode: mm, Periode: ym, Nama_Bulan: NAMA_BULAN_LIST[m - 1] }, rM));
+        }
+
+        var mapSet = {};
+        ordDay.forEach(function(o) {
+          if (!mapSet[o.Supir]) {
+            mapSet[o.Supir] = { Supir: o.Supir, No_WA_Supir: o.No_WA_Supir, Jumlah_Order: 0, Order_Selesai: 0, Total_Omzet: 0, Total_Biaya_Isi: 0, Total_Bagi_Hasil: 0, Total_Wajib_Setor_Bos: 0, Belum_Setor: 0, Sudah_Setor: 0, Jumlah_Belum_Setor: 0 };
+          }
+          var s = mapSet[o.Supir];
+          s.Jumlah_Order++; if (o.Status === 'Selesai') s.Order_Selesai++;
+          s.Total_Omzet += o.Harga_Jual; s.Total_Biaya_Isi += o.Biaya_Isi_Air; s.Total_Bagi_Hasil += o.Bagi_Hasil_Supir; s.Total_Wajib_Setor_Bos += o.Bagian_Bos;
+          if (o.Status_Setoran === 'Sudah Setor') s.Sudah_Setor += o.Bagian_Bos;
+          else { s.Belum_Setor += o.Bagian_Bos; s.Jumlah_Belum_Setor++; }
+        });
+
+        var supTetap = db.supir.filter(function(s) { return s.Tipe === 'Tetap'; });
+        var rekapAbs = supTetap.map(function(st) {
+          var det = absMon.filter(function(a) { return a.Nama_Supir === st.Nama_Supir; });
+          return { ID_Supir: st.ID_Supir, Nama_Supir: st.Nama_Supir, No_WA: st.No_WA, Jumlah_Tidak_Masuk: det.length, Detail: det };
+        });
+        var rekapAbsYr = supTetap.map(function(st) {
+          var det = absYr.filter(function(a) { return a.Nama_Supir === st.Nama_Supir; });
+          return { ID_Supir: st.ID_Supir, Nama_Supir: st.Nama_Supir, Jumlah_Tidak_Masuk: det.length };
+        });
+
+        return {
+          success: true,
+          needsSetup: false,
+          today: db.today,
+          filterDate: fDate,
+          filterMonth: fMonth,
+          filterYear: fYear,
+          master: { pelanggan: db.pelanggan, supir: db.supir, armada: db.armada, sumberAir: db.sumberAir },
+          ordersHarian: ordDay.slice().reverse(),
+          pengeluaranHarian: expDay.slice().reverse(),
+          absensiHarian: absMon.slice().reverse(),
+          absensiBulanan: absMon.slice().reverse(),
+          setoranPerSupir: Object.keys(mapSet).map(function(k) { return mapSet[k]; }),
+          rekapHarian: calc(ordDay, expDay),
+          rekapBulanan: calc(ordMon, expMon),
+          rekapTahunan: { Tahun: fYear, Total: calc(ordYr, expYr), Per_Bulan: perBulan, Rekap_Tidak_Masuk_Tahunan: rekapAbsYr },
+          rekapTidakMasukBulanan: rekapAbs
+        };
+      }
+      return { success: true };
+    }
+
+    /* ========================================================================
+     * UTILITAS FORMAT RUPIAH, WA (08 -> 628), LINK MAPS & HAVERSINE
+     * ======================================================================== */
+
+    function getFrontendBaseUrl() {
+      return window.location.origin + window.location.pathname;
+    }
+
+    function formatRp(num) {
+      var n = Number(num || 0);
+      var sign = n < 0 ? '-' : '';
+      var abs = Math.abs(Math.round(n));
+      return sign + 'Rp ' + abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /**
+     * Mengubah otomatis awalan 08... atau 8... menjadi 628... khusus pembuatan link https://wa.me/
+     */
+    function formatWaForLink(phone) {
+      if (!phone) return '';
+      var d = String(phone).replace(/[^0-9]/g, '');
+      if (!d) return '';
+      if (d.indexOf('08') === 0) return '62' + d.slice(1);
+      if (d.indexOf('0') === 0) return '62' + d.slice(1);
+      if (d.indexOf('8') === 0) return '62' + d;
+      return d;
+    }
+
+    /**
+     * Ekstraksi cepat koordinat dari Link Google Maps panjang atau string koordinat di sisi browser
+     */
+    function parseLatLngClient(rawInput) {
+      if (!rawInput) return null;
+      var text = String(rawInput).trim();
+      if (!text) return null;
+      try { text = decodeURIComponent(text); } catch (e) {}
+
+      function valid(la, ln) {
+        return !isNaN(la) && !isNaN(ln) && la >= -90 && la <= 90 && ln >= -180 && ln <= 180;
+      }
+
+      var direct = text.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*\+?(-?\d{1,3}(?:\.\d+)?)\s*$/);
+      if (direct) {
+        var la1 = parseFloat(direct[1]), ln1 = parseFloat(direct[2]);
+        if (valid(la1, ln1)) return { lat: la1, lng: ln1 };
+      }
+
+      var pinRe = /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/g;
+      var pm, lastPin = null;
+      while ((pm = pinRe.exec(text)) !== null) {
+        var la2 = parseFloat(pm[1]), ln2 = parseFloat(pm[2]);
+        if (valid(la2, ln2)) lastPin = { lat: la2, lng: ln2 };
+      }
+      if (lastPin) return lastPin;
+
+      var qm = text.match(/[?&](?:q|query|ll|destination|daddr|center|sll)=\+?(-?\d{1,2}\.\d+)\s*,\s*\+?(-?\d{1,3}\.\d+)/i);
+      if (qm) {
+        var la3 = parseFloat(qm[1]), ln3 = parseFloat(qm[2]);
+        if (valid(la3, ln3)) return { lat: la3, lng: ln3 };
+      }
+
+      var pathM = text.match(/\/(?:place|search|dir\/[^\/]*)\/\+?(-?\d{1,2}\.\d+)\s*,\s*\+?(-?\d{1,3}\.\d+)/i);
+      if (pathM) {
+        var la4 = parseFloat(pathM[1]), ln4 = parseFloat(pathM[2]);
+        if (valid(la4, ln4)) return { lat: la4, lng: ln4 };
+      }
+
+      var atM = text.match(/@(-?\d{1,2}\.\d+)\s*,\s*\+?(-?\d{1,3}\.\d+)/);
+      if (atM) {
+        var la5 = parseFloat(atM[1]), ln5 = parseFloat(atM[2]);
+        if (valid(la5, ln5)) return { lat: la5, lng: ln5 };
+      }
+      return null;
+    }
+
+    function hitungJarakHaversineKm(lat1, lon1, lat2, lon2) {
+      var R = 6371;
+      var dLat = (lat2 - lat1) * Math.PI / 180;
+      var dLon = (lon2 - lon1) * Math.PI / 180;
+      var a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function buildOpenableMapsUrl(mapsField, lat, lng, fallbackAddress) {
+      var raw = String(mapsField || '').trim();
+      if (raw.indexOf('http://') === 0 || raw.indexOf('https://') === 0) {
+        return raw;
+      }
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        return 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+      }
+      var pt = parseLatLngClient(raw);
+      if (pt) {
+        return 'https://www.google.com/maps/search/?api=1&query=' + pt.lat + ',' + pt.lng;
+      }
+      if (fallbackAddress && fallbackAddress !== '-') {
+        return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(fallbackAddress);
+      }
+      return '';
+    }
+
+    function showLoading(msg) {
+      document.getElementById('loadingText').textContent = msg || 'Memproses data...';
+      var el = document.getElementById('loadingOverlay');
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function hideLoading() {
+      var el = document.getElementById('loadingOverlay');
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    var toastTimer = null;
+    function showToast(msg, type) {
+      var box = document.getElementById('toastBox');
+      var inner = document.getElementById('toastInner');
+      document.getElementById('toastMsg').textContent = msg;
+
+      inner.className = 'rounded-xl shadow-lg px-4 py-3.5 text-sm font-semibold flex items-start justify-between gap-3 text-white ';
+      if (type === 'error') inner.className += 'bg-rose-700';
+      else if (type === 'success') inner.className += 'bg-emerald-700';
+      else inner.className += 'bg-slate-900';
+
+      box.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 4500);
+    }
+
+    function hideToast() {
+      document.getElementById('toastBox').classList.add('hidden');
+    }
+
+    function openPhotoModal(fotoSrc, titleText) {
+      if (!fotoSrc) return;
+      var modal = document.getElementById('photoModal');
+      var img = document.getElementById('photoModalImg');
+      var link = document.getElementById('photoModalExternalLink');
+      document.getElementById('photoModalTitle').textContent = titleText || 'Foto Bukti Pengantaran';
+
+      if (fotoSrc.indexOf('data:image') === 0) {
+        img.src = fotoSrc;
+        img.classList.remove('hidden');
+        link.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        link.href = fotoSrc;
+        link.classList.remove('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePhotoModal() {
+      var modal = document.getElementById('photoModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyBosLink() {
+      var linkBos = getFrontendBaseUrl() + '?role=bos';
+      navigator.clipboard.writeText(linkBos)
+        .then(function() { showToast('Link Pantau Bos disalin: ' + linkBos, 'success'); })
+        .catch(function() { prompt('Salin Link Pantau Bos berikut:', linkBos); });
+    }
+
+    /* ========================================================================
+     * INISIALISASI HALAMAN & HAK AKSES URL (?orderId=XXX / ?role=bos)
+     * ======================================================================== */
+
+    window.addEventListener('DOMContentLoaded', function() {
+      if (!IS_API_CONFIGURED) {
+        document.getElementById('unconfiguredApiBanner').classList.remove('hidden');
+      }
+
+      initReportSelectControls();
+
+      var urlParams = new URLSearchParams(window.location.search || '');
+      var paramOrderId = (urlParams.get('orderId') || '').trim();
+      var paramRole = (urlParams.get('role') || '').trim().toLowerCase();
+
+      // 1. Jika dibuka lewat ?orderId=XXX -> Kunci di Mode Supir, sembunyikan bar atas & dropdown simulasi
+      if (paramOrderId) {
+        APP_STATE.role = 'supir';
+        APP_STATE.initialOrderId = paramOrderId;
+        APP_STATE.lockedDirectMode = true;
+
+        document.getElementById('topRoleBar').classList.add('hidden');
+        document.getElementById('supirDemoPickerBox').classList.add('hidden');
+        document.getElementById('supirStandaloneHeader').classList.remove('hidden');
+
+        switchRole('supir', true);
+        loadSupirOrderById(paramOrderId);
+        return;
+      }
+
+      // 2. Jika dibuka lewat ?role=bos -> Kunci di Mode Bos, sembunyikan bar navigasi atas & dropdown simulasi
+      if (paramRole === 'bos') {
+        APP_STATE.role = 'bos';
+        APP_STATE.lockedDirectMode = true;
+
+        document.getElementById('topRoleBar').classList.add('hidden');
+        document.getElementById('supirDemoPickerBox').classList.add('hidden');
+
+        switchRole('bos', true);
+        reloadDashboardData();
+        return;
+      }
+
+      // 3. Default Mode Admin
+      APP_STATE.role = (paramRole === 'supir') ? 'supir' : 'admin';
+      switchRole(APP_STATE.role, true);
+      switchAdminTab('order');
+      reloadDashboardData();
+    });
+
+    function initReportSelectControls() {
+      var curYear = new Date().getFullYear();
+      var monthOpts = '';
+      NAMA_BULAN_LIST.forEach(function(nm, idx) {
+        var val = ('0' + (idx + 1)).slice(-2);
+        monthOpts += '<option value="' + val + '">' + nm + '</option>';
+      });
+
+      var yearOpts = '';
+      for (var y = curYear - 3; y <= curYear + 2; y++) {
+        yearOpts += '<option value="' + y + '">' + y + '</option>';
+      }
+
+      ['admRepMonthNum', 'bosRepMonthNum'].forEach(function(id) {
+        document.getElementById(id).innerHTML = monthOpts;
+      });
+      ['admRepMonthYear', 'admRepYearOnly', 'bosRepMonthYear', 'bosRepYearOnly'].forEach(function(id) {
+        document.getElementById(id).innerHTML = yearOpts;
+        document.getElementById(id).value = String(curYear);
+      });
+    }
+
+    function switchRole(newRole, skipReload) {
+      APP_STATE.role = newRole;
+
+      ['admin', 'bos', 'supir'].forEach(function(r) {
+        var btn = document.getElementById('btnRole' + r.charAt(0).toUpperCase() + r.slice(1));
+        if (btn) {
+          btn.className = (r === newRole)
+            ? 'px-3 py-1.5 rounded-lg font-extrabold bg-white text-sky-950 shadow transition'
+            : 'px-3 py-1.5 rounded-lg font-semibold text-sky-100 hover:bg-sky-800/70 transition';
+        }
+      });
+
+      document.getElementById('viewAdmin').classList.add('hidden');
+      document.getElementById('viewBos').classList.add('hidden');
+      document.getElementById('viewSupir').classList.add('hidden');
+
+      if (newRole === 'admin') {
+        document.getElementById('viewAdmin').classList.remove('hidden');
+        if (APP_STATE.adminTab === 'peta' && APP_STATE.map) {
+          setTimeout(function() { APP_STATE.map.invalidateSize(); }, 150);
+        }
+        if (!skipReload && !APP_STATE.dashboard) reloadDashboardData();
+      } else if (newRole === 'bos') {
+        document.getElementById('viewBos').classList.remove('hidden');
+        if (APP_STATE.dashboard) renderBosView();
+        else if (!skipReload) reloadDashboardData();
+      } else if (newRole === 'supir') {
+        document.getElementById('viewSupir').classList.remove('hidden');
+        if (!APP_STATE.lockedDirectMode) {
+          document.getElementById('supirDemoPickerBox').classList.remove('hidden');
+          populateSupirDemoPicker();
+        } else {
+          document.getElementById('supirDemoPickerBox').classList.add('hidden');
+        }
+      }
+    }
+
+    function switchAdminTab(tabName) {
+      APP_STATE.adminTab = tabName;
+      var tabs = ['order', 'setoran', 'pengeluaran', 'absensi', 'peta', 'laporan'];
+      tabs.forEach(function(t) {
+        var pane = document.getElementById('adminPane_' + t);
+        var btn = document.getElementById('tabBtn_' + t);
+        if (t === tabName) {
+          pane.classList.remove('hidden');
+          btn.className = 'admin-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-800 text-white shadow-sm transition';
+        } else {
+          pane.classList.add('hidden');
+          btn.className = 'admin-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
+        }
+      });
+
+      if (tabName === 'peta') {
+        setTimeout(initOrUpdateLeafletMap, 120);
+      } else if (tabName === 'laporan') {
+        renderReportSection('admin');
+      }
+    }
+
+    /* ========================================================================
+     * LOAD DATA UTAMA & SETUP DATABASE
+     * ======================================================================== */
+
+    function triggerSetupDatabase() {
+      showLoading('Membuat 7 Sheet & Data Contoh...');
+      apiPost('setupDatabase', {})
+        .then(function(res) {
+          hideLoading();
+          showToast(res.message || 'Setup Database Berhasil!', 'success');
+          document.getElementById('setupPromptSection').classList.add('hidden');
+          reloadDashboardData();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal setup database: ' + err.message, 'error');
+        });
+    }
+
+    function setTodayAndReload() {
+      if (APP_STATE.dashboard && APP_STATE.dashboard.today) {
+        document.getElementById('adminFilterDate').value = APP_STATE.dashboard.today;
+      }
+      reloadDashboardData();
+    }
+
+    function onBosQuickDateChange() {
+      var dVal = document.getElementById('bosQuickDate').value;
+      document.getElementById('adminFilterDate').value = dVal;
+      reloadDashboardData(dVal);
+    }
+
+    function reloadDashboardData(explicitDate, explicitMonth, explicitYear) {
+      var fDate = explicitDate || document.getElementById('adminFilterDate').value || '';
+      var fMonth = explicitMonth || (APP_STATE.dashboard ? APP_STATE.dashboard.filterMonth : '') || (fDate ? fDate.slice(0, 7) : '');
+      var fYear = explicitYear || (APP_STATE.dashboard ? APP_STATE.dashboard.filterYear : '') || (fMonth ? fMonth.slice(0, 4) : '');
+
+      showLoading('Mengambil data terbaru...');
+      apiGet('getInitialData', {
+        filterDate: fDate,
+        filterMonth: fMonth,
+        filterYear: fYear
+      })
+        .then(function(data) {
+          hideLoading();
+          if (!data) {
+            showToast('Respons kosong dari server.', 'error');
+            return;
+          }
+
+          if (data.needsSetup) {
+            document.getElementById('viewAdmin').classList.add('hidden');
+            document.getElementById('viewBos').classList.add('hidden');
+            document.getElementById('setupPromptSection').classList.remove('hidden');
+            return;
+          }
+
+          document.getElementById('setupPromptSection').classList.add('hidden');
+          APP_STATE.dashboard = data;
+
+          // Sinkronkan seluruh kontrol tanggal/bulan/tahun
+          document.getElementById('adminFilterDate').value = data.filterDate;
+          document.getElementById('expTanggal').value = data.filterDate;
+          document.getElementById('absTanggal').value = data.filterDate;
+          document.getElementById('bosQuickDate').value = data.filterDate;
+          document.getElementById('admRepDate').value = data.filterDate;
+          document.getElementById('bosRepDate').value = data.filterDate;
+
+          var mParts = data.filterMonth.split('-');
+          if (mParts.length === 2) {
+            document.getElementById('admRepMonthYear').value = mParts[0];
+            document.getElementById('admRepMonthNum').value = mParts[1];
+            document.getElementById('bosRepMonthYear').value = mParts[0];
+            document.getElementById('bosRepMonthNum').value = mParts[1];
+          }
+          document.getElementById('admRepYearOnly').value = data.filterYear;
+          document.getElementById('bosRepYearOnly').value = data.filterYear;
+
+          renderAdminAll();
+          renderBosView();
+          populateSupirDemoPicker();
+
+          if (APP_STATE.role === 'admin') {
+            document.getElementById('viewAdmin').classList.remove('hidden');
+          } else if (APP_STATE.role === 'bos') {
+            document.getElementById('viewBos').classList.remove('hidden');
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal memuat data: ' + err.message, 'error');
+        });
+    }
+
+    /* ========================================================================
+     * FORM ORDER ADMIN, EKSTRAKSI LINK MAPS & HAVERSINE SUMBER AIR TERDEKAT
+     * ======================================================================== */
+
+    function renderAdminAll() {
+      var d = APP_STATE.dashboard;
+      if (!d) return;
+
+      var rh = d.rekapHarian;
+      document.getElementById('admStatOrder').textContent = rh.Total_Order + ' Rit';
+      document.getElementById('admStatOrderSub').textContent = rh.Order_Selesai + ' selesai • ' + rh.Order_Proses + ' proses';
+      document.getElementById('admStatOmzet').textContent = formatRp(rh.Omzet);
+
+      var totalBelumSetor = 0;
+      d.setoranPerSupir.forEach(function(s) { totalBelumSetor += s.Belum_Setor; });
+      document.getElementById('admStatBelumSetor').textContent = formatRp(totalBelumSetor);
+      document.getElementById('admStatPengeluaran').textContent = formatRp(rh.Total_Pengeluaran);
+
+      filterPelangganOptions(true);
+      populateSupirDropdownOrder();
+      selectKapasitas(document.getElementById('ordKapasitas').value || '2 Kubik', true);
+      updateSumberAirOptionsWithHaversine(false);
+
+      populatePengeluaranAndAbsensiMasters();
+      renderAdminOrderList();
+      renderAdminSetoran();
+      renderAdminPengeluaran();
+      renderAdminAbsensi();
+      renderAdminSumberAirList();
+      switchReportPeriod('admin', APP_STATE.reportPeriodAdmin, true);
+
+      if (APP_STATE.adminTab === 'peta') {
+        initOrUpdateLeafletMap();
+      }
+    }
+
+    function filterPelangganOptions(preserveSelection) {
+      if (!APP_STATE.dashboard) return;
+      var list = APP_STATE.dashboard.master.pelanggan || [];
+      var q = (document.getElementById('searchPelangganInput').value || '').trim().toLowerCase();
+      var sel = document.getElementById('selectPelanggan');
+      var prevVal = preserveSelection ? sel.value : '';
+
+      var filtered = list.filter(function(p) {
+        if (!q) return true;
+        return (
+          p.Nama.toLowerCase().indexOf(q) !== -1 ||
+          p.No_WA.toLowerCase().indexOf(q) !== -1 ||
+          p.Patokan_Alamat.toLowerCase().indexOf(q) !== -1
+        );
+      });
+
+      var html = '<option value="">-- Pilih Pelanggan Tetap (' + filtered.length + ') --</option>';
+      filtered.forEach(function(p) {
+        html += '<option value="' + escapeHtml(p.ID_Pelanggan) + '">' +
+          escapeHtml(p.Nama) + ' — ' + formatRp(p.Harga_Normal) +
+          '</option>';
+      });
+      sel.innerHTML = html;
+
+      if (prevVal) {
+        sel.value = prevVal;
+      } else if (q && filtered.length === 1) {
+        sel.value = filtered[0].ID_Pelanggan;
+        onSelectPelangganChange();
+      }
+    }
+
+    function toggleNewCustomerMode(forceState) {
+      var next = (typeof forceState === 'boolean') ? forceState : !APP_STATE.isNewCustomerMode;
+      APP_STATE.isNewCustomerMode = next;
+      APP_STATE.activePelangganCoords = null;
+
+      var picker = document.getElementById('existingCustomerPicker');
+      var badge = document.getElementById('newCustomerBadge');
+      var saveBox = document.getElementById('saveNewCustomerActionBox');
+      var btnToggle = document.getElementById('btnToggleNewCustomer');
+
+      if (next) {
+        picker.classList.add('hidden');
+        badge.classList.remove('hidden');
+        saveBox.classList.remove('hidden');
+        btnToggle.classList.add('hidden');
+
+        document.getElementById('selectPelanggan').value = '';
+        document.getElementById('ordNamaPelanggan').value = '';
+        document.getElementById('ordWaPelanggan').value = '';
+        document.getElementById('ordPatokanAlamat').value = '';
+        document.getElementById('ordPosisiTandon').value = '';
+        document.getElementById('ordMapsPelanggan').value = '';
+        document.getElementById('ordHargaJual').value = 150000;
+        document.getElementById('mapsResolveStatusText').textContent = 'Mendukung link pendek maps.app.goo.gl maupun link panjang Google Maps.';
+        document.getElementById('ordNamaPelanggan').focus();
+      } else {
+        picker.classList.remove('hidden');
+        badge.classList.add('hidden');
+        saveBox.classList.add('hidden');
+        btnToggle.classList.remove('hidden');
+      }
+      updateSumberAirOptionsWithHaversine(true);
+      recalculateOrderFinancials();
+    }
+
+    function onSelectPelangganChange() {
+      if (!APP_STATE.dashboard) return;
+      var idPlg = document.getElementById('selectPelanggan').value;
+      var plg = (APP_STATE.dashboard.master.pelanggan || []).find(function(p) {
+        return p.ID_Pelanggan === idPlg;
+      });
+      if (!plg) return;
+
+      document.getElementById('ordNamaPelanggan').value = plg.Nama;
+      document.getElementById('ordWaPelanggan').value = plg.No_WA;
+      document.getElementById('ordPatokanAlamat').value = plg.Patokan_Alamat;
+      document.getElementById('ordPosisiTandon').value = plg.Posisi_Tandon;
+      document.getElementById('ordMapsPelanggan').value = plg.Koordinat_Maps || plg.Maps_Url || '';
+      document.getElementById('ordHargaJual').value = plg.Harga_Normal || 0;
+
+      if (typeof plg.Lat === 'number' && typeof plg.Lng === 'number') {
+        APP_STATE.activePelangganCoords = { lat: plg.Lat, lng: plg.Lng };
+        document.getElementById('mapsResolveStatusText').textContent =
+          '✅ Titik lokasi siap (' + plg.Lat.toFixed(5) + ', ' + plg.Lng.toFixed(5) + ')';
+        updateSumberAirOptionsWithHaversine(true);
+        recalculateOrderFinancials();
+      } else {
+        onPelangganMapsInputChanged();
+      }
+    }
+
+    function onPelangganMapsInputChanged() {
+      var val = document.getElementById('ordMapsPelanggan').value.trim();
+      var statusEl = document.getElementById('mapsResolveStatusText');
+
+      if (!val) {
+        APP_STATE.activePelangganCoords = null;
+        statusEl.textContent = 'Mendukung link pendek maps.app.goo.gl maupun link panjang Google Maps.';
+        updateSumberAirOptionsWithHaversine(false);
+        return;
+      }
+
+      // 1. Coba ekstrak langsung di browser (untuk link panjang / angka koordinat)
+      var directPt = parseLatLngClient(val);
+      if (directPt) {
+        APP_STATE.activePelangganCoords = directPt;
+        statusEl.textContent = '✅ Titik lokasi terdeteksi (' + directPt.lat.toFixed(5) + ', ' + directPt.lng.toFixed(5) + ')';
+        updateSumberAirOptionsWithHaversine(true);
+        recalculateOrderFinancials();
+        return;
+      }
+
+      // 2. Jika berupa link pendek (maps.app.goo.gl / goo.gl / g.co), minta Code.gs follow redirect
+      if (val.indexOf('http://') === 0 || val.indexOf('https://') === 0) {
+        statusEl.textContent = '⏳ Mengekstrak titik koordinat dari link pendek Google Maps...';
+        if (mapsResolveDebounceTimer) clearTimeout(mapsResolveDebounceTimer);
+        mapsResolveDebounceTimer = setTimeout(function() {
+          apiGet('resolveMapsLink', { url: val })
+            .then(function(res) {
+              if (res && res.success && typeof res.lat === 'number' && typeof res.lng === 'number') {
+                APP_STATE.activePelangganCoords = { lat: res.lat, lng: res.lng };
+                statusEl.textContent = '✅ Titik dari link pendek terdeteksi (' + res.lat.toFixed(5) + ', ' + res.lng.toFixed(5) + ')';
+                updateSumberAirOptionsWithHaversine(true);
+                recalculateOrderFinancials();
+              } else {
+                APP_STATE.activePelangganCoords = null;
+                statusEl.textContent = 'ℹ️ Link Google Maps tersimpan (pilih sumber air secara manual bila link tidak memuat pin koordinat).';
+              }
+            })
+            .catch(function() {
+              statusEl.textContent = 'ℹ️ Link Google Maps tersimpan.';
+            });
+        }, 450);
+      }
+    }
+
+    function handleSavePelangganBaru() {
+      var nama = document.getElementById('ordNamaPelanggan').value.trim();
+      if (!nama) {
+        showToast('Isi Nama Pelanggan terlebih dahulu.', 'error');
+        return;
+      }
+      var payload = {
+        Nama: nama,
+        No_WA: document.getElementById('ordWaPelanggan').value.trim(),
+        Patokan_Alamat: document.getElementById('ordPatokanAlamat').value.trim(),
+        Posisi_Tandon: document.getElementById('ordPosisiTandon').value.trim(),
+        Koordinat_Maps: document.getElementById('ordMapsPelanggan').value.trim(),
+        Harga_Normal: Number(document.getElementById('ordHargaJual').value || 0)
+      };
+
+      showLoading('Menyimpan ke sheet Pelanggan & mengekstrak link Maps...');
+      apiPost('savePelanggan', payload)
+        .then(function(res) {
+          hideLoading();
+          if (res && res.success) {
+            var saved = res.pelanggan;
+            var list = APP_STATE.dashboard.master.pelanggan;
+            var idx = list.findIndex(function(x) { return x.ID_Pelanggan === saved.ID_Pelanggan; });
+            if (idx >= 0) list[idx] = saved;
+            else list.push(saved);
+
+            toggleNewCustomerMode(false);
+            filterPelangganOptions(false);
+            document.getElementById('selectPelanggan').value = saved.ID_Pelanggan;
+            onSelectPelangganChange();
+            showToast('Pelanggan "' + saved.Nama + '" berhasil disimpan!', 'success');
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal simpan pelanggan: ' + err.message, 'error');
+        });
+    }
+
+    function selectKapasitas(kapasitas, preserveArmadaIfValid) {
+      document.getElementById('ordKapasitas').value = kapasitas;
+      APP_STATE.manualBagiHasilEdited = false;
+
+      var mapBtn = { '1 Kubik': 'kapBtn_1', '2 Kubik': 'kapBtn_2', '8 Kubik': 'kapBtn_8' };
+      Object.keys(mapBtn).forEach(function(k) {
+        var btn = document.getElementById(mapBtn[k]);
+        btn.className = (k === kapasitas)
+          ? 'kap-btn py-2.5 px-2 rounded-xl border-2 border-sky-700 bg-sky-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition'
+          : 'kap-btn py-2.5 px-2 rounded-xl border-2 border-slate-200 bg-white hover:border-sky-300 text-slate-700 text-xs sm:text-sm font-extrabold transition';
+      });
+
+      var wajibTipe = (kapasitas === '8 Kubik') ? 'Tangki' : 'Kecil';
+      document.getElementById('armadaFilterLabel').textContent = '(Filter Otomatis: Tipe ' + wajibTipe + ')';
+
+      if (!APP_STATE.dashboard) return;
+      var armadaAll = APP_STATE.dashboard.master.armada || [];
+      var filteredArmada = armadaAll.filter(function(a) {
+        return a.Tipe_Mobil.toLowerCase() === wajibTipe.toLowerCase();
+      });
+
+      var selArmada = document.getElementById('ordArmada');
+      var prevArmada = preserveArmadaIfValid ? selArmada.value : '';
+      var html = '';
+      filteredArmada.forEach(function(a) {
+        html += '<option value="' + escapeHtml(a.Nama_Mobil) + '">' +
+          escapeHtml(a.Nama_Mobil) + (a.Supir_Default ? ' • ' + escapeHtml(a.Supir_Default) : '') +
+          '</option>';
+      });
+      if (!filteredArmada.length) {
+        html = '<option value="">-- Belum ada armada tipe ' + wajibTipe + ' --</option>';
+      }
+      selArmada.innerHTML = html;
+
+      var stillExists = filteredArmada.some(function(a) { return a.Nama_Mobil === prevArmada; });
+      if (prevArmada && stillExists) {
+        selArmada.value = prevArmada;
+      } else if (filteredArmada.length > 0) {
+        selArmada.value = filteredArmada[0].Nama_Mobil;
+        onArmadaChange();
+        return;
+      }
+      recalculateOrderFinancials();
+    }
+
+    function onArmadaChange() {
+      if (!APP_STATE.dashboard) return;
+      var namaMobil = document.getElementById('ordArmada').value;
+      var arm = (APP_STATE.dashboard.master.armada || []).find(function(a) { return a.Nama_Mobil === namaMobil; });
+
+      var selSupir = document.getElementById('ordSelectSupir');
+      if (arm && arm.Supir_Default && selSupir.value !== '__DADAKAN__') {
+        var foundSupir = (APP_STATE.dashboard.master.supir || []).find(function(s) {
+          return s.Nama_Supir.toLowerCase() === arm.Supir_Default.toLowerCase();
+        });
+        if (foundSupir) {
+          selSupir.value = foundSupir.Nama_Supir;
+          APP_STATE.manualBagiHasilEdited = false;
+          onSupirSelectChange();
+          return;
+        }
+      }
+      recalculateOrderFinancials();
+    }
+
+    function populateSupirDropdownOrder() {
+      if (!APP_STATE.dashboard) return;
+      var list = APP_STATE.dashboard.master.supir || [];
+      var sel = document.getElementById('ordSelectSupir');
+      var prev = sel.value;
+
+      var html = '';
+      list.forEach(function(s) {
+        html += '<option value="' + escapeHtml(s.Nama_Supir) + '">' +
+          escapeHtml(s.Nama_Supir) + ' (' + escapeHtml(s.Tipe) + ')' +
+          '</option>';
+      });
+      html += '<option value="__DADAKAN__">+ Supir Pengganti / Dadakan (Input Manual)</option>';
+      sel.innerHTML = html;
+
+      if (prev && (prev === '__DADAKAN__' || list.some(function(s) { return s.Nama_Supir === prev; }))) {
+        sel.value = prev;
+      } else if (list.length > 0) {
+        sel.value = list[0].Nama_Supir;
+      }
+      onSupirSelectChange();
+    }
+
+    function onSupirSelectChange() {
+      if (!APP_STATE.dashboard) return;
+      var val = document.getElementById('ordSelectSupir').value;
+      var dadakanBox = document.getElementById('dadakanSupirBox');
+      APP_STATE.manualBagiHasilEdited = false;
+
+      if (val === '__DADAKAN__') {
+        dadakanBox.classList.remove('hidden');
+        document.getElementById('ordWaSupir').value = '';
+      } else {
+        dadakanBox.classList.add('hidden');
+        var sup = (APP_STATE.dashboard.master.supir || []).find(function(s) { return s.Nama_Supir === val; });
+        if (sup) {
+          document.getElementById('ordWaSupir').value = sup.No_WA || '';
+        }
+      }
+      recalculateOrderFinancials();
+    }
+
+    function updateSumberAirOptionsWithHaversine(autoSelectNearest) {
+      if (!APP_STATE.dashboard) return;
+      var sumberList = (APP_STATE.dashboard.master.sumberAir || []).slice();
+      var plgCoord = APP_STATE.activePelangganCoords || parseLatLngClient(document.getElementById('ordMapsPelanggan').value);
+      var sel = document.getElementById('ordSumberAir');
+      var prevVal = sel.value;
+
+      var enriched = sumberList.map(function(sb) {
+        var sbLat = (typeof sb.Lat === 'number') ? sb.Lat : null;
+        var sbLng = (typeof sb.Lng === 'number') ? sb.Lng : null;
+        if (sbLat === null || sbLng === null) {
+          var parsed = parseLatLngClient(sb.Koordinat_Maps);
+          if (parsed) { sbLat = parsed.lat; sbLng = parsed.lng; }
+        }
+        var distKm = null;
+        if (plgCoord && sbLat !== null && sbLng !== null) {
+          distKm = hitungJarakHaversineKm(plgCoord.lat, plgCoord.lng, sbLat, sbLng);
+        }
+        return { raw: sb, distKm: distKm };
+      });
+
+      var hasDistance = enriched.some(function(x) { return x.distKm !== null; });
+      if (hasDistance) {
+        enriched.sort(function(a, b) {
+          if (a.distKm === null) return 1;
+          if (b.distKm === null) return -1;
+          return a.distKm - b.distKm;
+        });
+        document.getElementById('haversineBadge').classList.remove('hidden');
+      } else {
+        document.getElementById('haversineBadge').classList.add('hidden');
+      }
+
+      var html = '';
+      enriched.forEach(function(item, idx) {
+        var sb = item.raw;
+        var label = sb.Nama_Sumber;
+        if (item.distKm !== null) {
+          label += ' (' + item.distKm.toFixed(2) + ' km' + (idx === 0 ? ' - ⭐ Terdekat' : '') + ')';
+        }
+        html += '<option value="' + escapeHtml(sb.Nama_Sumber) + '">' + escapeHtml(label) + '</option>';
+      });
+      sel.innerHTML = html;
+
+      if (autoSelectNearest && enriched.length > 0 && hasDistance) {
+        sel.value = enriched[0].raw.Nama_Sumber;
+      } else if (prevVal && sumberList.some(function(s) { return s.Nama_Sumber === prevVal; })) {
+        sel.value = prevVal;
+      }
+    }
+
+    function onManualBagiHasilInput() {
+      APP_STATE.manualBagiHasilEdited = true;
+      recalculateBagianBosOnly();
+    }
+
+    function recalculateOrderFinancials() {
+      if (!APP_STATE.dashboard) return;
+      var kapasitas = document.getElementById('ordKapasitas').value;
+      var namaSumber = document.getElementById('ordSumberAir').value;
+      var valSupir = document.getElementById('ordSelectSupir').value;
+
+      var sb = (APP_STATE.dashboard.master.sumberAir || []).find(function(x) { return x.Nama_Sumber === namaSumber; });
+      var biayaIsi = 0;
+      if (sb) {
+        if (kapasitas === '1 Kubik') biayaIsi = sb.Biaya_Isi_1K;
+        else if (kapasitas === '2 Kubik') biayaIsi = sb.Biaya_Isi_2K;
+        else if (kapasitas === '8 Kubik') biayaIsi = sb.Biaya_Isi_8K;
+      }
+      document.getElementById('ordBiayaIsi').value = biayaIsi;
+
+      if (!APP_STATE.manualBagiHasilEdited && valSupir !== '__DADAKAN__') {
+        var bagiHasil = 0;
+        var sup = (APP_STATE.dashboard.master.supir || []).find(function(s) { return s.Nama_Supir === valSupir; });
+        if (sup) {
+          if (kapasitas === '1 Kubik') bagiHasil = sup.Rate_1Kubik;
+          else if (kapasitas === '2 Kubik') bagiHasil = sup.Rate_2Kubik;
+          else if (kapasitas === '8 Kubik') bagiHasil = sup.Rate_8Kubik;
+        }
+        document.getElementById('ordBagiHasil').value = bagiHasil;
+      }
+
+      recalculateBagianBosOnly();
+    }
+
+    function recalculateBagianBosOnly() {
+      var hargaJual = Number(document.getElementById('ordHargaJual').value || 0);
+      var biayaIsi = Number(document.getElementById('ordBiayaIsi').value || 0);
+      var bagiHasil = Number(document.getElementById('ordBagiHasil').value || 0);
+      var bagianBos = hargaJual - biayaIsi - bagiHasil;
+
+      var el = document.getElementById('ordBagianBosDisplay');
+      el.textContent = formatRp(bagianBos);
+      el.className = bagianBos >= 0 ? 'text-lg font-extrabold text-emerald-700' : 'text-lg font-extrabold text-rose-600';
+    }
+
+    /**
+     * Membangun Link WA Supir memakai URL GitHub Pages saat ini (window.location.origin + window.location.pathname)
+     * dan otomatis mengubah nomor 08... menjadi 628... khusus di link https://wa.me/
+     */
+    function buildWhatsAppLinkAndText(order) {
+      var baseUrl = getFrontendBaseUrl();
+      var statusLink = baseUrl + '?orderId=' + encodeURIComponent(order.ID_Order);
+      var mapsLink = buildOpenableMapsUrl(order.Maps_Pelanggan, order.Lat_Pelanggan, order.Lng_Pelanggan, order.Patokan_Alamat) || '-';
+
+      var lines = [
+        '*WAY BETUNG BUMINDO - TUGAS PENGANTARAN*',
+        'ID Order : ' + order.ID_Order,
+        'Tanggal  : ' + order.Tanggal,
+        '--------------------------------',
+        '*Nama Pelanggan :* ' + order.Pelanggan,
+        '*No WA Pelanggan:* ' + (order.No_WA_Pelanggan || '-'),
+        '*Alamat/Patokan :* ' + (order.Patokan_Alamat || '-'),
+        '*Posisi Tandon  :* ' + (order.Posisi_Tandon || '-'),
+        '--------------------------------',
+        '*Kapasitas  :* ' + order.Kapasitas,
+        '*Mobil      :* ' + order.Armada,
+        '*Sumber Air :* ' + order.Sumber_Air,
+        '',
+        '*Link Google Maps Lokasi:*',
+        mapsLink,
+        '',
+        '*Klik Link Update Status Pengantaran:*',
+        statusLink
+      ];
+
+      var text = lines.join('\n');
+      var waNumber62 = formatWaForLink(order.No_WA_Supir);
+      var waUrl = 'https://wa.me/' + waNumber62 + '?text=' + encodeURIComponent(text);
+      return { text: text, waUrl: waUrl, statusLink: statusLink };
+    }
+
+    function handleCreateOrder(e) {
+      e.preventDefault();
+      var valSupir = document.getElementById('ordSelectSupir').value;
+      var namaSupirFinal = (valSupir === '__DADAKAN__')
+        ? document.getElementById('ordNamaSupirManual').value.trim()
+        : valSupir;
+
+      if (!namaSupirFinal) {
+        showToast('Mohon isi Nama Supir Pengganti / Dadakan.', 'error');
+        return;
+      }
+
+      var payload = {
+        Tanggal: document.getElementById('adminFilterDate').value,
+        Pelanggan: document.getElementById('ordNamaPelanggan').value.trim(),
+        No_WA_Pelanggan: document.getElementById('ordWaPelanggan').value.trim(),
+        Patokan_Alamat: document.getElementById('ordPatokanAlamat').value.trim(),
+        Posisi_Tandon: document.getElementById('ordPosisiTandon').value.trim(),
+        Koordinat_Maps: document.getElementById('ordMapsPelanggan').value.trim(),
+        Kapasitas: document.getElementById('ordKapasitas').value,
+        Armada: document.getElementById('ordArmada').value,
+        Supir: namaSupirFinal,
+        No_WA_Supir: document.getElementById('ordWaSupir').value.trim(),
+        Sumber_Air: document.getElementById('ordSumberAir').value,
+        Harga_Jual: Number(document.getElementById('ordHargaJual').value || 0),
+        Biaya_Isi_Air: Number(document.getElementById('ordBiayaIsi').value || 0),
+        Bagi_Hasil_Supir: Number(document.getElementById('ordBagiHasil').value || 0)
+      };
+
+      showLoading('Menyimpan order pengantaran...');
+      apiPost('createOrder', payload)
+        .then(function(res) {
+          hideLoading();
+          if (res && res.success) {
+            var ord = res.order;
+            APP_STATE.lastCreatedOrder = ord;
+
+            var waObj = buildWhatsAppLinkAndText(ord);
+            APP_STATE.lastWaMessageText = waObj.text;
+
+            document.getElementById('waCardOrderId').textContent = ord.ID_Order + ' • ' + ord.Pelanggan;
+            document.getElementById('btnSendWaDirect').href = waObj.waUrl;
+            document.getElementById('waMessagePreview').textContent = waObj.text;
+            document.getElementById('waSuccessCard').classList.remove('hidden');
+
+            showToast('Order ' + ord.ID_Order + ' berhasil disimpan!', 'success');
+            toggleNewCustomerMode(false);
+            reloadDashboardData();
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal menyimpan order: ' + err.message, 'error');
+        });
+    }
+
+    function copyLastWaMessage() {
+      if (!APP_STATE.lastWaMessageText) return;
+      navigator.clipboard.writeText(APP_STATE.lastWaMessageText)
+        .then(function() { showToast('Isi pesan WhatsApp berhasil disalin!', 'success'); })
+        .catch(function() { showToast('Gagal menyalin otomatis, silakan salin dari pratinjau.', 'error'); });
+    }
+
+    function previewLastOrderAsSupir() {
+      if (!APP_STATE.lastCreatedOrder) return;
+      openOrderInSupirView(APP_STATE.lastCreatedOrder.ID_Order);
+    }
+
+    function openOrderInSupirView(orderId) {
+      switchRole('supir', true);
+      var sel = document.getElementById('supirDemoSelect');
+      if (sel) sel.value = orderId;
+      loadSupirOrderById(orderId);
+    }
+
+    /* ========================================================================
+     * RENDER DAFTAR ORDER, SETORAN, PENGELUARAN, ABSENSI & SUMBER AIR (ADMIN)
+     * ======================================================================== */
+
+    function getStatusBadgeHtml(status) {
+      var map = {
+        'Menunggu': 'bg-slate-100 text-slate-700 border-slate-300',
+        'Menuju Pengisian': 'bg-amber-100 text-amber-900 border-amber-300',
+        'Sedang Mengisi': 'bg-sky-100 text-sky-900 border-sky-300',
+        'Menuju Konsumen': 'bg-indigo-100 text-indigo-900 border-indigo-300',
+        'Selesai': 'bg-emerald-100 text-emerald-900 border-emerald-300'
+      };
+      var cls = map[status] || 'bg-slate-100 text-slate-700 border-slate-300';
+      return '<span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-extrabold border ' + cls + '">' +
+        escapeHtml(status) + '</span>';
+    }
+
+    function renderAdminOrderList() {
+      var d = APP_STATE.dashboard;
+      var orders = d.ordersHarian || [];
+      document.getElementById('orderListDateLabel').textContent = 'Tanggal Operasional: ' + d.filterDate;
+      document.getElementById('orderCountBadge').textContent = orders.length + ' Order';
+
+      var container = document.getElementById('adminOrdersContainer');
+      if (!orders.length) {
+        container.innerHTML = '<div class="p-10 text-center text-slate-400 text-sm font-semibold">Belum ada order pengantaran pada tanggal ini.</div>';
+        return;
+      }
+
+      var html = '';
+      orders.forEach(function(o) {
+        var wa = buildWhatsAppLinkAndText(o);
+        var jamInfo = [
+          o.Jam_Mulai ? 'Mulai ' + o.Jam_Mulai.slice(0, 5) : '',
+          o.Jam_Isi ? 'Isi ' + o.Jam_Isi.slice(0, 5) : '',
+          o.Jam_Antar ? 'Antar ' + o.Jam_Antar.slice(0, 5) : '',
+          o.Jam_Selesai ? 'Selesai ' + o.Jam_Selesai.slice(0, 5) : ''
+        ].filter(Boolean).join(' &rarr; ');
+
+        var fotoBtn = o.Foto_Bukti
+          ? '<button type="button" onclick="openPhotoByOrderId(\'' + escapeHtml(o.ID_Order) + '\')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold">📷 Foto Bukti</button>'
+          : '';
+
+        var setorBadge = o.Status_Setoran === 'Sudah Setor'
+          ? '<span class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Sudah Setor</span>'
+          : '<span class="text-[11px] font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">Belum Setor</span>';
+
+        html += '<div class="p-4 sm:p-5 hover:bg-slate-50/80 transition space-y-2.5">' +
+          '<div class="flex flex-wrap items-start justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="font-mono text-xs font-bold text-slate-500">' + escapeHtml(o.ID_Order) + '</span>' +
+                getStatusBadgeHtml(o.Status) +
+                setorBadge +
+              '</div>' +
+              '<h3 class="font-extrabold text-slate-900 text-base mt-1 break-words">' + escapeHtml(o.Pelanggan) + ' <span class="text-sky-700">(' + escapeHtml(o.Kapasitas) + ')</span></h3>' +
+              '<p class="text-xs text-slate-600 mt-0.5">🚚 <b>' + escapeHtml(o.Armada) + '</b> • Supir: <b>' + escapeHtml(o.Supir) + '</b> • Sumber: ' + escapeHtml(o.Sumber_Air) + '</p>' +
+            '</div>' +
+            '<div class="text-right">' +
+              '<p class="text-xs text-slate-500">Harga Jual: <b>' + formatRp(o.Harga_Jual) + '</b></p>' +
+              '<p class="text-sm font-extrabold text-emerald-700">Bagian Bos: ' + formatRp(o.Bagian_Bos) + '</p>' +
+              '<p class="text-[11px] text-slate-500">Isi: ' + formatRp(o.Biaya_Isi_Air) + ' • Supir: ' + formatRp(o.Bagi_Hasil_Supir) + '</p>' +
+            '</div>' +
+          '</div>' +
+          (jamInfo ? '<p class="text-xs font-semibold text-sky-800 bg-sky-50 px-3 py-1.5 rounded-lg inline-block">⏱️ ' + jamInfo + '</p>' : '') +
+          '<div class="flex flex-wrap items-center gap-2 pt-1">' +
+            '<a href="' + wa.waUrl + '" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">📲 Kirim WA Supir</a>' +
+            '<button type="button" onclick="openOrderInSupirView(\'' + escapeHtml(o.ID_Order) + '\')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🔗 Simulasi Supir</button>' +
+            fotoBtn +
+          '</div>' +
+        '</div>';
+      });
+      container.innerHTML = html;
+    }
+
+    function openPhotoByOrderId(orderId) {
+      if (!APP_STATE.dashboard) return;
+      var ord = (APP_STATE.dashboard.ordersHarian || []).find(function(o) { return o.ID_Order === orderId; });
+      if (ord && ord.Foto_Bukti) {
+        openPhotoModal(ord.Foto_Bukti, 'Foto Bukti • ' + ord.Pelanggan + ' (' + ord.ID_Order + ')');
+      }
+    }
+
+    function renderAdminSetoran() {
+      var d = APP_STATE.dashboard;
+      var cardsEl = document.getElementById('adminSetoranCards');
+      var tbody = document.getElementById('adminSetoranTableBody');
+
+      if (!d.setoranPerSupir.length) {
+        cardsEl.innerHTML = '<div class="col-span-2 p-6 text-center text-slate-400 text-sm font-semibold bg-slate-50 rounded-xl">Belum ada tagihan setoran supir pada tanggal ini.</div>';
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Kosong</td></tr>';
+        return;
+      }
+
+      var cardsHtml = '';
+      d.setoranPerSupir.forEach(function(s) {
+        var lunas = s.Belum_Setor <= 0;
+        cardsHtml += '<div class="rounded-2xl border-2 ' + (lunas ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-amber-50/40') + ' p-4 space-y-3">' +
+          '<div class="flex items-start justify-between gap-2">' +
+            '<div>' +
+              '<h4 class="font-extrabold text-slate-900 text-base">👤 ' + escapeHtml(s.Supir) + '</h4>' +
+              '<p class="text-xs text-slate-600">' + s.Jumlah_Order + ' Ritase (' + s.Order_Selesai + ' Selesai)</p>' +
+            '</div>' +
+            (lunas
+              ? '<span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-extrabold">LUNAS SETOR</span>'
+              : '<span class="px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-extrabold">BELUM SETOR</span>') +
+          '</div>' +
+          '<div class="grid grid-cols-3 gap-2 text-xs bg-white p-2.5 rounded-xl border border-slate-200">' +
+            '<div><span class="text-slate-400 block">Omzet Bawaan</span><b class="text-slate-800">' + formatRp(s.Total_Omzet) + '</b></div>' +
+            '<div><span class="text-slate-400 block">Biaya Isi Air</span><b class="text-rose-700">' + formatRp(s.Total_Biaya_Isi) + '</b></div>' +
+            '<div><span class="text-slate-400 block">Hak Supir</span><b class="text-amber-700">' + formatRp(s.Total_Bagi_Hasil) + '</b></div>' +
+          '</div>' +
+          '<div class="flex items-center justify-between pt-1">' +
+            '<div>' +
+              '<span class="text-xs text-slate-500 block">Sisa Wajib Setor ke Bos:</span>' +
+              '<span class="text-xl font-extrabold ' + (lunas ? 'text-emerald-700' : 'text-rose-700') + '">' + formatRp(s.Belum_Setor) + '</span>' +
+              '<span class="text-xs text-slate-500 block">Total Bagian Bos: ' + formatRp(s.Total_Wajib_Setor_Bos) + '</span>' +
+            '</div>' +
+            (!lunas
+              ? '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Sudah Setor\')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">✅ Terima Semua</button>'
+              : '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Belum Setor\')" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Batalkan</button>') +
+          '</div>' +
+        '</div>';
+      });
+      cardsEl.innerHTML = cardsHtml;
+
+      var rowsHtml = '';
+      d.ordersHarian.forEach(function(o) {
+        var isSudah = o.Status_Setoran === 'Sudah Setor';
+        var nextSt = isSudah ? 'Belum Setor' : 'Sudah Setor';
+        rowsHtml += '<tr class="hover:bg-slate-50">' +
+          '<td class="px-4 py-3"><div class="font-bold text-slate-800">' + escapeHtml(o.Pelanggan) + '</div><div class="text-xs text-slate-500 font-mono">' + escapeHtml(o.ID_Order) + ' • ' + escapeHtml(o.Kapasitas) + '</div></td>' +
+          '<td class="px-4 py-3"><div class="font-bold text-slate-800">' + escapeHtml(o.Supir) + '</div><div class="text-xs text-slate-500">' + escapeHtml(o.Armada) + '</div></td>' +
+          '<td class="px-4 py-3 text-right font-semibold">' + formatRp(o.Harga_Jual) + '</td>' +
+          '<td class="px-4 py-3 text-right text-xs text-slate-600">Isi: ' + formatRp(o.Biaya_Isi_Air) + '<br/>Supir: ' + formatRp(o.Bagi_Hasil_Supir) + '</td>' +
+          '<td class="px-4 py-3 text-right font-extrabold text-emerald-700">' + formatRp(o.Bagian_Bos) + '</td>' +
+          '<td class="px-4 py-3 text-center">' +
+            '<button onclick="toggleSingleSetoran(\'' + escapeHtml(o.ID_Order) + '\', \'' + nextSt + '\')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ' +
+              (isSudah ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-amber-100 text-amber-900 hover:bg-amber-200') + '">' +
+              (isSudah ? '✅ Sudah Setor' : '⏳ Belum Setor') +
+            '</button>' +
+          '</td>' +
+        '</tr>';
+      });
+      tbody.innerHTML = rowsHtml;
+    }
+
+    function toggleSingleSetoran(orderId, statusBaru) {
+      showLoading('Memperbarui status setoran...');
+      apiPost('updateSetoran', { orderId: orderId, statusSetoran: statusBaru })
+        .then(function() {
+          hideLoading();
+          showToast('Status setoran order ' + orderId + ' diperbarui.', 'success');
+          reloadDashboardData();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal update setoran: ' + err.message, 'error');
+        });
+    }
+
+    function markSupirSetoranAll(supirName, statusBaru) {
+      var tgl = document.getElementById('adminFilterDate').value;
+      showLoading('Memperbarui setoran ' + supirName + '...');
+      apiPost('updateSetoran', { supir: supirName, tanggal: tgl, statusSetoran: statusBaru })
+        .then(function() {
+          hideLoading();
+          showToast('Setoran ' + supirName + ' ditandai ' + statusBaru + '.', 'success');
+          reloadDashboardData();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal update setoran: ' + err.message, 'error');
+        });
+    }
+
+    function populatePengeluaranAndAbsensiMasters() {
+      var d = APP_STATE.dashboard;
+      if (!d) return;
+
+      var expArm = document.getElementById('expArmada');
+      var armHtml = '<option value="-">-- Umum / Semua Armada --</option>';
+      (d.master.armada || []).forEach(function(a) {
+        armHtml += '<option value="' + escapeHtml(a.Nama_Mobil) + '">' + escapeHtml(a.Nama_Mobil) + '</option>';
+      });
+      expArm.innerHTML = armHtml;
+
+      var dlSupir = document.getElementById('datalistSupirAll');
+      var dlHtml = '';
+      (d.master.supir || []).forEach(function(s) {
+        dlHtml += '<option value="' + escapeHtml(s.Nama_Supir) + '"></option>';
+      });
+      dlSupir.innerHTML = dlHtml;
+
+      var absSup = document.getElementById('absNamaSupir');
+      var absHtml = '';
+      (d.master.supir || []).filter(function(s) {
+        return String(s.Tipe || '').toLowerCase() === 'tetap';
+      }).forEach(function(st) {
+        absHtml += '<option value="' + escapeHtml(st.Nama_Supir) + '">' + escapeHtml(st.Nama_Supir) + ' (Supir Tetap)</option>';
+      });
+      absSup.innerHTML = absHtml || '<option value="">-- Belum ada Supir Tetap --</option>';
+    }
+
+    function handleSavePengeluaran(e) {
+      e.preventDefault();
+      var payload = {
+        Tanggal: document.getElementById('expTanggal').value,
+        Armada: document.getElementById('expArmada').value,
+        Supir: document.getElementById('expSupir').value.trim(),
+        Bensin: Number(document.getElementById('expBensin').value || 0),
+        Uang_Makan: Number(document.getElementById('expMakan').value || 0),
+        Lainnya: Number(document.getElementById('expLainnya').value || 0),
+        Catatan: document.getElementById('expCatatan').value.trim()
+      };
+
+      showLoading('Menyimpan pengeluaran harian...');
+      apiPost('savePengeluaran', payload)
+        .then(function() {
+          hideLoading();
+          document.getElementById('expBensin').value = 0;
+          document.getElementById('expMakan').value = 0;
+          document.getElementById('expLainnya').value = 0;
+          document.getElementById('expCatatan').value = '';
+          showToast('Pengeluaran harian berhasil dicatat!', 'success');
+          reloadDashboardData();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast(err.message, 'error');
+        });
+    }
+
+    function renderAdminPengeluaran() {
+      var d = APP_STATE.dashboard;
+      var list = d.pengeluaranHarian || [];
+      document.getElementById('expTotalBadge').textContent = 'Total: ' + formatRp(d.rekapHarian.Total_Pengeluaran);
+
+      var tbody = document.getElementById('adminPengeluaranTableBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 font-semibold">Belum ada pengeluaran dicatat pada tanggal ini.</td></tr>';
+        return;
+      }
+
+      var html = '';
+      list.forEach(function(item) {
+        html += '<tr>' +
+          '<td class="px-4 py-3"><div class="font-bold text-slate-800">' + escapeHtml(item.Armada) + '</div><div class="text-xs text-slate-500">' + escapeHtml(item.Supir || '-') + '</div></td>' +
+          '<td class="px-4 py-3 text-right font-semibold">' + formatRp(item.Bensin) + '</td>' +
+          '<td class="px-4 py-3 text-right font-semibold">' + formatRp(item.Uang_Makan) + '</td>' +
+          '<td class="px-4 py-3 text-right font-semibold">' + formatRp(item.Lainnya) + '</td>' +
+          '<td class="px-4 py-3 text-xs text-slate-600">' + escapeHtml(item.Catatan || '-') + '</td>' +
+          '<td class="px-3 py-3 text-center"><button onclick="handleDeletePengeluaran(\'' + escapeHtml(item.ID_Pengeluaran) + '\')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">Hapus</button></td>' +
+        '</tr>';
+      });
+      tbody.innerHTML = html;
+    }
+
+    function handleDeletePengeluaran(idExp) {
+      if (!confirm('Hapus catatan pengeluaran ini?')) return;
+      showLoading('Menghapus pengeluaran...');
+      apiPost('deletePengeluaran', { idPengeluaran: idExp })
+        .then(function() {
+          hideLoading();
+          showToast('Catatan pengeluaran dihapus.', 'success');
+          reloadDashboardData();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast(err.message, 'error');
+        });
+    }
+
+    function handleSaveAbsensi(e) {
+      e.preventDefault();
+      var payload = {
+        Tanggal: document.getElementById('absTanggal').value,
+        Nama_Supir: document.getElementById('absNamaSupir').value,
+        Keterangan: document.getElementById('absKeterangan').value,
+        Supir_Pengganti: document.getElementById('absSupirPengganti').value.trim()
+      };
+
+      showLoading('Menyimpan catatan absensi...');
+      apiPost('saveAbsensi', payload)
+        .then(function() {
+          hideLoading();
+          document.getElementById('absSupirPengganti').value = '';
+          showToast('Absensi supir berhasil disimpan!', 'success');
+          reloadDashboardData();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast(err.message, 'error');
+        });
+    }
+
+    function renderAdminAbsensi() {
+      var d = APP_STATE.dashboard;
+      var cards = document.getElementById('adminRekapAbsenCards');
+      var tbody = document.getElementById('adminAbsensiTableBody');
+
+      var cHtml = '';
+      (d.rekapTidakMasukBulanan || []).forEach(function(r) {
+        cHtml += '<div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between">' +
+          '<div><p class="font-extrabold text-slate-800">' + escapeHtml(r.Nama_Supir) + '</p><p class="text-xs text-slate-500">Supir Tetap</p></div>' +
+          '<span class="px-3 py-1 rounded-full text-xs font-extrabold ' + (r.Jumlah_Tidak_Masuk > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800') + '">' +
+            r.Jumlah_Tidak_Masuk + ' Hari Tidak Masuk' +
+          '</span>' +
+        '</div>';
+      });
+      cards.innerHTML = cHtml;
+
+      var list = d.absensiBulanan || [];
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400 font-semibold">Semua supir tetap hadir penuh bulan ini.</td></tr>';
+        return;
+      }
+
+      var rHtml = '';
+      list.forEach(function(a) {
+        rHtml += '<tr>' +
+          '<td class="px-4 py-3 font-mono text-xs font-bold">' + escapeHtml(a.Tanggal) + '</td>' +
+          '<td class="px-4 py-3 font-bold text-slate-800">' + escapeHtml(a.Nama_Supir) + '</td>' +
+          '<td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-xs font-bold">' + escapeHtml(a.Keterangan) + '</span></td>' +
+          '<td class="px-4 py-3 text-xs font-semibold text-slate-700">' + escapeHtml(a.Supir_Pengganti || '-') + '</td>' +
+          '<td class="px-3 py-3 text-center"><button onclick="handleDeleteAbsensi(\'' + escapeHtml(a.ID_Absen) + '\')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">Hapus</button></td>' +
+        '</tr>';
+      });
+      tbody.innerHTML = rHtml;
+    }
+
+    function handleDeleteAbsensi(idAbsen) {
+      if (!confirm('Hapus catatan absensi ini?')) return;
+      showLoading('Menghapus absensi...');
+      apiPost('deleteAbsensi', { idAbsen: idAbsen })
+        .then(function() {
+          hideLoading();
+          showToast('Catatan absensi dihapus.', 'success');
+          reloadDashboardData();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast(err.message, 'error');
+        });
+    }
+
+    function handleSaveSumberAir(e) {
+      e.preventDefault();
+      var payload = {
+        Nama_Sumber: document.getElementById('smbNama').value.trim(),
+        Koordinat_Maps: document.getElementById('smbLinkMaps').value.trim(),
+        Biaya_Isi_1K: Number(document.getElementById('smbBiaya1K').value || 0),
+        Biaya_Isi_2K: Number(document.getElementById('smbBiaya2K').value || 0),
+        Biaya_Isi_8K: Number(document.getElementById('smbBiaya8K').value || 0)
+      };
+
+      showLoading('Menyimpan Sumber Air & mengekstrak Link Google Maps...');
+      apiPost('saveSumberAir', payload)
+        .then(function(res) {
+          hideLoading();
+          if (res && res.success) {
+            document.getElementById('smbNama').value = '';
+            document.getElementById('smbLinkMaps').value = '';
+            showToast('Sumber Air berhasil disimpan!', 'success');
+            reloadDashboardData();
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal menyimpan sumber air: ' + err.message, 'error');
+        });
+    }
+
+    function fillSumberAirForm(idSumber) {
+      if (!APP_STATE.dashboard) return;
+      var sb = (APP_STATE.dashboard.master.sumberAir || []).find(function(x) { return x.ID_Sumber === idSumber; });
+      if (!sb) return;
+      document.getElementById('smbNama').value = sb.Nama_Sumber;
+      document.getElementById('smbLinkMaps').value = sb.Koordinat_Maps || sb.Maps_Url || '';
+      document.getElementById('smbBiaya1K').value = sb.Biaya_Isi_1K;
+      document.getElementById('smbBiaya2K').value = sb.Biaya_Isi_2K;
+      document.getElementById('smbBiaya8K').value = sb.Biaya_Isi_8K;
+      document.getElementById('smbNama').focus();
+    }
+
+    function renderAdminSumberAirList() {
+      if (!APP_STATE.dashboard) return;
+      var list = APP_STATE.dashboard.master.sumberAir || [];
+      var box = document.getElementById('adminSumberAirList');
+      if (!list.length) {
+        box.innerHTML = '<div class="p-6 text-center text-slate-400 text-sm">Belum ada sumber air.</div>';
+        return;
+      }
+
+      var html = '';
+      list.forEach(function(sb) {
+        var hasCoord = (typeof sb.Lat === 'number' && typeof sb.Lng === 'number');
+        var mapsUrl = buildOpenableMapsUrl(sb.Maps_Url || sb.Koordinat_Maps, sb.Lat, sb.Lng, sb.Nama_Sumber);
+        html += '<div class="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50">' +
+          '<div class="min-w-0">' +
+            '<div class="flex items-center gap-2">' +
+              '<span class="font-extrabold text-slate-800 text-sm">' + escapeHtml(sb.Nama_Sumber) + '</span>' +
+              '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (hasCoord ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') + '">' +
+                (hasCoord ? 'Titik Peta Aktif' : 'Belum Ada Koordinat') +
+              '</span>' +
+            '</div>' +
+            '<p class="text-xs text-slate-500 mt-1">1K: <b>' + formatRp(sb.Biaya_Isi_1K) + '</b> • 2K: <b>' + formatRp(sb.Biaya_Isi_2K) + '</b> • 8K: <b>' + formatRp(sb.Biaya_Isi_8K) + '</b></p>' +
+          '</div>' +
+          '<div class="flex items-center gap-2">' +
+            (mapsUrl ? '<a href="' + escapeHtml(mapsUrl) + '" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 text-xs font-bold">📍 Buka Maps</a>' : '') +
+            '<button type="button" onclick="fillSumberAirForm(\'' + escapeHtml(sb.ID_Sumber) + '\')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Edit</button>' +
+          '</div>' +
+        '</div>';
+      });
+      box.innerHTML = html;
+    }
+
+    /* ========================================================================
+     * PETA LEAFLET ADMIN & LAYER GPS TRACCAR
+     * ======================================================================== */
+
+    function createCirclePinIcon(bgColor, emoji) {
+      return L.divIcon({
+        className: '',
+        html: '<div class="custom-marker-pin" style="background:' + bgColor + ';width:34px;height:34px;font-size:16px;">' + emoji + '</div>',
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+        popupAnchor: [0, -16]
+      });
+    }
+
+    function initOrUpdateLeafletMap() {
+      var d = APP_STATE.dashboard;
+      if (!d) return;
+
+      if (!APP_STATE.map) {
+        APP_STATE.map = L.map('leafletMap').setView([-5.4292, 105.2610], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(APP_STATE.map);
+
+        APP_STATE.sumberLayer = L.layerGroup().addTo(APP_STATE.map);
+        APP_STATE.orderLayer = L.layerGroup().addTo(APP_STATE.map);
+        APP_STATE.armadaGpsLayer = L.layerGroup().addTo(APP_STATE.map);
+
+        L.control.layers(null, {
+          '💧 Titik Sumber Air': APP_STATE.sumberLayer,
+          '📦 Titik Order Hari Ini': APP_STATE.orderLayer,
+          '🚚 Live GPS Armada (Traccar)': APP_STATE.armadaGpsLayer
+        }, { collapsed: false }).addTo(APP_STATE.map);
+      }
+
+      APP_STATE.map.invalidateSize();
+      APP_STATE.sumberLayer.clearLayers();
+      APP_STATE.orderLayer.clearLayers();
+
+      var boundsPoints = [];
+
+      (d.master.sumberAir || []).forEach(function(sb) {
+        var lat = (typeof sb.Lat === 'number') ? sb.Lat : null;
+        var lng = (typeof sb.Lng === 'number') ? sb.Lng : null;
+        if (lat === null || lng === null) {
+          var pt = parseLatLngClient(sb.Koordinat_Maps);
+          if (pt) { lat = pt.lat; lng = pt.lng; }
+        }
+        if (lat === null || lng === null) return;
+        boundsPoints.push([lat, lng]);
+
+        var popup = '<div class="text-xs space-y-1">' +
+          '<div class="font-extrabold text-blue-800 text-sm">💧 ' + escapeHtml(sb.Nama_Sumber) + '</div>' +
+          '<div>Biaya 1K: <b>' + formatRp(sb.Biaya_Isi_1K) + '</b></div>' +
+          '<div>Biaya 2K: <b>' + formatRp(sb.Biaya_Isi_2K) + '</b></div>' +
+          '<div>Biaya 8K: <b>' + formatRp(sb.Biaya_Isi_8K) + '</b></div>' +
+          '</div>';
+
+        L.marker([lat, lng], { icon: createCirclePinIcon('#1d4ed8', '💧') })
+          .bindPopup(popup)
+          .addTo(APP_STATE.sumberLayer);
+      });
+
+      (d.ordersHarian || []).forEach(function(o) {
+        var lat = (typeof o.Lat_Pelanggan === 'number') ? o.Lat_Pelanggan : null;
+        var lng = (typeof o.Lng_Pelanggan === 'number') ? o.Lng_Pelanggan : null;
+        if (lat === null || lng === null) {
+          var pt = parseLatLngClient(o.Maps_Pelanggan);
+          if (pt) { lat = pt.lat; lng = pt.lng; }
+        }
+        if (lat === null || lng === null) return;
+        boundsPoints.push([lat, lng]);
+
+        var pinColor = '#f59e0b';
+        if (o.Status === 'Menuju Konsumen') pinColor = '#0284c7';
+        else if (o.Status === 'Selesai') pinColor = '#059669';
+
+        var popup = '<div class="text-xs space-y-1">' +
+          '<div class="font-extrabold text-slate-900 text-sm">📦 ' + escapeHtml(o.Pelanggan) + '</div>' +
+          '<div>Status: <b>' + escapeHtml(o.Status) + '</b> (' + escapeHtml(o.Kapasitas) + ')</div>' +
+          '<div>Armada: <b>' + escapeHtml(o.Armada) + '</b> (' + escapeHtml(o.Supir) + ')</div>' +
+          '<div>Tandon: ' + escapeHtml(o.Posisi_Tandon || '-') + '</div>' +
+          '</div>';
+
+        L.marker([lat, lng], { icon: createCirclePinIcon(pinColor, '🏠') })
+          .bindPopup(popup)
+          .addTo(APP_STATE.orderLayer);
+      });
+
+      if (boundsPoints.length > 0) {
+        APP_STATE.map.fitBounds(boundsPoints, { padding: [45, 45], maxZoom: 14 });
+      }
+
+      renderGpsSlotCards((d.master.armada || []).map(function(a) {
+        return Object.assign({}, a, { online: false, lat: null, lng: null });
+      }));
+    }
+
+    function renderGpsSlotCards(vehicles) {
+      var box = document.getElementById('gpsArmadaList');
+      var html = '';
+      vehicles.forEach(function(v) {
+        var hasPos = (typeof v.lat === 'number' && typeof v.lng === 'number');
+        html += '<div class="bg-white rounded-xl p-3 border border-slate-200 text-xs space-y-1">' +
+          '<div class="flex items-center justify-between gap-1">' +
+            '<span class="font-extrabold text-slate-800 truncate">' + escapeHtml(v.Nama_Mobil) + '</span>' +
+            '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ' + (hasPos ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-500') + '">' +
+              (hasPos ? 'GPS Aktif' : 'Standby') +
+            '</span>' +
+          '</div>' +
+          '<div class="text-slate-500">ID_GPS: <code class="font-mono font-bold text-slate-700">' + escapeHtml(v.ID_GPS || '-') + '</code></div>' +
+          (hasPos ? '<div class="text-purple-700 font-semibold">Kecepatan: ' + (v.speedKmh || 0) + ' km/j</div>' : '') +
+        '</div>';
+      });
+      box.innerHTML = html;
+    }
+
+    function refreshLiveGpsTraccar(simulateDemo) {
+      if (!APP_STATE.map) initOrUpdateLeafletMap();
+
+      if (simulateDemo) {
+        var d = APP_STATE.dashboard;
+        var baseLat = -5.4292, baseLng = 105.2610;
+        var firstSb = (d && d.master.sumberAir && d.master.sumberAir[0]) ? d.master.sumberAir[0] : null;
+        if (firstSb && typeof firstSb.Lat === 'number') { baseLat = firstSb.Lat; baseLng = firstSb.Lng; }
+
+        APP_STATE.armadaGpsLayer.clearLayers();
+        var simVehicles = (d.master.armada || []).map(function(a, i) {
+          var lat = baseLat + (i * 0.008) - 0.01;
+          var lng = baseLng + ((i % 2 === 0 ? 1 : -1) * 0.009);
+          var v = Object.assign({}, a, { online: true, lat: lat, lng: lng, speedKmh: 30 + (i * 6) });
+
+          L.marker([lat, lng], { icon: createCirclePinIcon('#7e22ce', '🚚') })
+            .bindPopup(
+              '<div class="text-xs space-y-1">' +
+              '<div class="font-extrabold text-purple-800 text-sm">🚚 ' + escapeHtml(v.Nama_Mobil) + '</div>' +
+              '<div>ID_GPS Traccar: <b>' + escapeHtml(v.ID_GPS) + '</b></div>' +
+              '<div>Kecepatan: <b>' + v.speedKmh + ' km/jam</b> (Simulasi)</div>' +
+              '</div>'
+            )
+            .addTo(APP_STATE.armadaGpsLayer);
+          return v;
+        });
+
+        renderGpsSlotCards(simVehicles);
+        document.getElementById('gpsStatusText').textContent = 'Menampilkan simulasi posisi layer GPS armada pada peta Leaflet.';
+        showToast('Layer marker GPS Armada ditampilkan (Mode Simulasi).', 'success');
+        return;
+      }
+
+      showLoading('Mengecek posisi GPS dari server Traccar...');
+      apiGet('getLiveGpsPositions', {})
+        .then(function(res) {
+          hideLoading();
+          document.getElementById('gpsStatusText').textContent = res.message || '';
+          APP_STATE.armadaGpsLayer.clearLayers();
+
+          var vehicles = res.vehicles || [];
+          renderGpsSlotCards(vehicles);
+
+          var plotted = 0;
+          vehicles.forEach(function(v) {
+            if (typeof v.lat === 'number' && typeof v.lng === 'number') {
+              plotted++;
+              L.marker([v.lat, v.lng], { icon: createCirclePinIcon('#7e22ce', '🚚') })
+                .bindPopup(
+                  '<div class="text-xs space-y-1">' +
+                  '<div class="font-extrabold text-purple-800 text-sm">🚚 ' + escapeHtml(v.Nama_Mobil) + '</div>' +
+                  '<div>ID_GPS: <b>' + escapeHtml(v.ID_GPS) + '</b></div>' +
+                  '<div>Kecepatan: <b>' + (v.speedKmh || 0) + ' km/jam</b></div>' +
+                  '<div>Update: ' + escapeHtml(v.lastUpdate || '-') + '</div>' +
+                  '</div>'
+                )
+                .addTo(APP_STATE.armadaGpsLayer);
+            }
+          });
+
+          if (!res.enabled) showToast(res.message, 'info');
+          else showToast('Berhasil memuat ' + plotted + ' titik GPS armada!', 'success');
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal cek GPS: ' + err.message, 'error');
+        });
+    }
+
+    /* ========================================================================
+     * PUSAT LAPORAN HARIAN, BULANAN & TAHUNAN (RINCIAN JANUARI - DESEMBER)
+     * Digunakan bersama oleh Mode Admin dan Mode Bos
+     * ======================================================================== */
+
+    function switchReportPeriod(targetView, period, skipRender) {
+      if (targetView === 'admin') {
+        APP_STATE.reportPeriodAdmin = period;
+        ['harian', 'bulanan', 'tahunan'].forEach(function(p) {
+          var btn = document.getElementById('admRepBtn_' + p);
+          btn.className = (p === period)
+            ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-sky-800 text-white shadow'
+            : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-200';
+        });
+        document.getElementById('admRepFilterHarianBox').classList.toggle('hidden', period !== 'harian');
+        document.getElementById('admRepFilterBulananBox').classList.toggle('hidden', period !== 'bulanan');
+        document.getElementById('admRepFilterTahunanBox').classList.toggle('hidden', period !== 'tahunan');
+      } else {
+        APP_STATE.reportPeriodBos = period;
+        ['harian', 'bulanan', 'tahunan'].forEach(function(p) {
+          var btn = document.getElementById('bosRepBtn_' + p);
+          btn.className = (p === period)
+            ? 'px-4 py-2.5 rounded-xl text-base font-extrabold bg-sky-800 text-white shadow'
+            : 'px-4 py-2.5 rounded-xl text-base font-bold text-slate-700 hover:bg-slate-200';
+        });
+        document.getElementById('bosRepFilterHarianBox').classList.toggle('hidden', period !== 'harian');
+        document.getElementById('bosRepFilterBulananBox').classList.toggle('hidden', period !== 'bulanan');
+        document.getElementById('bosRepFilterTahunanBox').classList.toggle('hidden', period !== 'tahunan');
+      }
+
+      if (!skipRender) {
+        renderReportSection(targetView);
+      }
+    }
+
+    function applyReportFilter(targetView) {
+      var isBos = (targetView === 'bos');
+      var period = isBos ? APP_STATE.reportPeriodBos : APP_STATE.reportPeriodAdmin;
+      var prefix = isBos ? 'bosRep' : 'admRep';
+
+      var fDate = document.getElementById(prefix + 'Date').value || (APP_STATE.dashboard ? APP_STATE.dashboard.filterDate : '');
+      var mYear = document.getElementById(prefix + 'MonthYear').value;
+      var mNum = document.getElementById(prefix + 'MonthNum').value;
+      var fMonth = mYear + '-' + mNum;
+      var fYear = (period === 'tahunan')
+        ? document.getElementById(prefix + 'YearOnly').value
+        : (period === 'bulanan' ? mYear : fDate.slice(0, 4));
+
+      showLoading('Memuat laporan ' + period + '...');
+      apiGet('getLaporan', {
+        filterDate: fDate,
+        filterMonth: fMonth,
+        filterYear: fYear
+      })
+        .then(function(res) {
+          hideLoading();
+          if (res && APP_STATE.dashboard) {
+            APP_STATE.dashboard.filterDate = res.filterDate;
+            APP_STATE.dashboard.filterMonth = res.filterMonth;
+            APP_STATE.dashboard.filterYear = res.filterYear;
+            APP_STATE.dashboard.rekapHarian = res.rekapHarian;
+            APP_STATE.dashboard.rekapBulanan = res.rekapBulanan;
+            APP_STATE.dashboard.rekapTahunan = res.rekapTahunan;
+            APP_STATE.dashboard.rekapTidakMasukBulanan = res.rekapTidakMasukBulanan;
+            if (res.ordersHarian) APP_STATE.dashboard.ordersHarian = res.ordersHarian;
+            if (res.setoranPerSupir) APP_STATE.dashboard.setoranPerSupir = res.setoranPerSupir;
+
+            renderReportSection('admin');
+            renderBosView();
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal memuat laporan: ' + err.message, 'error');
+        });
+    }
+
+    function buildSummaryCardsHtml_(rekap, titleLabel, isLargeBos) {
+      var valSize = isLargeBos ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl';
+      var labaSize = isLargeBos ? 'text-3xl sm:text-5xl' : 'text-2xl sm:text-4xl';
+      var pad = isLargeBos ? 'p-5' : 'p-4';
+      var lainnyaInfo = rekap.Total_Pengeluaran_Lainnya > 0
+        ? ' + Lainnya ' + formatRp(rekap.Total_Pengeluaran_Lainnya)
+        : '';
+
+      return '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">' +
+        '<div class="rounded-2xl border border-sky-200 bg-sky-50 ' + pad + '">' +
+          '<span class="text-xs sm:text-sm font-extrabold uppercase text-sky-800 block">Omzet (' + escapeHtml(titleLabel) + ')</span>' +
+          '<span class="' + valSize + ' font-extrabold text-sky-950 block mt-1">' + formatRp(rekap.Omzet) + '</span>' +
+          '<span class="text-xs sm:text-sm text-sky-700 mt-1 block">' + rekap.Total_Order + ' Ritase (' + rekap.Order_Selesai + ' Selesai)</span>' +
+        '</div>' +
+        '<div class="rounded-2xl border border-slate-200 bg-slate-50 ' + pad + '">' +
+          '<span class="text-xs sm:text-sm font-extrabold uppercase text-slate-600 block">Biaya Isi Air</span>' +
+          '<span class="' + valSize + ' font-extrabold text-slate-900 block mt-1">' + formatRp(rekap.Biaya_Isi_Air) + '</span>' +
+          '<span class="text-xs sm:text-sm text-slate-500 mt-1 block">Biaya pengambilan di sumber</span>' +
+        '</div>' +
+        '<div class="rounded-2xl border border-amber-200 bg-amber-50 ' + pad + '">' +
+          '<span class="text-xs sm:text-sm font-extrabold uppercase text-amber-800 block">Total Bagi Hasil Supir</span>' +
+          '<span class="' + valSize + ' font-extrabold text-amber-950 block mt-1">' + formatRp(rekap.Total_Bagi_Hasil_Supir) + '</span>' +
+          '<span class="text-xs sm:text-sm text-amber-800 mt-1 block">Hak bagi hasil supir</span>' +
+        '</div>' +
+        '<div class="rounded-2xl border border-rose-200 bg-rose-50 ' + pad + '">' +
+          '<span class="text-xs sm:text-sm font-extrabold uppercase text-rose-800 block">Bensin &amp; Uang Makan</span>' +
+          '<span class="' + valSize + ' font-extrabold text-rose-950 block mt-1">' + formatRp(rekap.Total_Pengeluaran) + '</span>' +
+          '<span class="text-xs sm:text-sm text-rose-800 mt-1 block">Bensin ' + formatRp(rekap.Total_Bensin) + ' • Makan ' + formatRp(rekap.Total_Uang_Makan) + lainnyaInfo + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rounded-3xl bg-gradient-to-r from-emerald-700 to-teal-700 text-white p-6 sm:p-7 shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">' +
+        '<div>' +
+          '<span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emerald-100">Laba Bersih Bos (' + escapeHtml(titleLabel) + ')</span>' +
+          '<p class="text-xs sm:text-base text-emerald-100 mt-1">Omzet &minus; Biaya Isi Air &minus; Bagi Hasil Supir &minus; Bensin &amp; Uang Makan</p>' +
+        '</div>' +
+        '<div class="' + labaSize + ' font-extrabold tracking-tight">' + formatRp(rekap.Laba_Bersih_Bos) + '</div>' +
+      '</div>';
+    }
+
+    function buildAnnualJanDecTableHtml_(rekapTahunan, isLargeBos) {
+      var rows = rekapTahunan.Per_Bulan || [];
+      var tot = rekapTahunan.Total;
+      var textCls = isLargeBos ? 'text-sm sm:text-base' : 'text-xs sm:text-sm';
+
+      var trHtml = '';
+      rows.forEach(function(r) {
+        var hasActivity = r.Total_Order > 0 || r.Total_Pengeluaran > 0;
+        trHtml += '<tr class="' + (hasActivity ? 'bg-white hover:bg-sky-50/60' : 'bg-slate-50/60 text-slate-400') + '">' +
+          '<td class="px-4 py-3 font-extrabold text-slate-800">' + escapeHtml(r.Nama_Bulan) + '</td>' +
+          '<td class="px-3 py-3 text-center font-bold">' + r.Total_Order + '</td>' +
+          '<td class="px-4 py-3 text-right font-semibold">' + formatRp(r.Omzet) + '</td>' +
+          '<td class="px-4 py-3 text-right">' + formatRp(r.Biaya_Isi_Air) + '</td>' +
+          '<td class="px-4 py-3 text-right">' + formatRp(r.Total_Bagi_Hasil_Supir) + '</td>' +
+          '<td class="px-4 py-3 text-right text-rose-700">' + formatRp(r.Total_Pengeluaran) + '</td>' +
+          '<td class="px-4 py-3 text-right font-extrabold ' + (r.Laba_Bersih_Bos >= 0 ? 'text-emerald-700' : 'text-rose-700') + '">' + formatRp(r.Laba_Bersih_Bos) + '</td>' +
+        '</tr>';
+      });
+
+      return '<div class="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">' +
+        '<div class="px-5 py-4 bg-slate-800 text-white flex items-center justify-between">' +
+          '<h4 class="font-extrabold text-base sm:text-lg">Tabel Rincian Per Bulan (Januari – Desember ' + escapeHtml(rekapTahunan.Tahun) + ')</h4>' +
+        '</div>' +
+        '<div class="overflow-x-auto">' +
+          '<table class="w-full text-left ' + textCls + '">' +
+            '<thead class="bg-slate-100 text-slate-700 uppercase text-xs font-extrabold border-b border-slate-200">' +
+              '<tr>' +
+                '<th class="px-4 py-3.5">Bulan</th>' +
+                '<th class="px-3 py-3.5 text-center">Ritase</th>' +
+                '<th class="px-4 py-3.5 text-right">Omzet</th>' +
+                '<th class="px-4 py-3.5 text-right">Biaya Isi Air</th>' +
+                '<th class="px-4 py-3.5 text-right">Bagi Hasil Supir</th>' +
+                '<th class="px-4 py-3.5 text-right">Bensin &amp; Makan</th>' +
+                '<th class="px-4 py-3.5 text-right">Laba Bersih Bos</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody class="divide-y divide-slate-200">' + trHtml + '</tbody>' +
+            '<tfoot class="bg-emerald-50 border-t-2 border-emerald-500 font-extrabold text-slate-900">' +
+              '<tr>' +
+                '<td class="px-4 py-4">TOTAL ' + escapeHtml(rekapTahunan.Tahun) + '</td>' +
+                '<td class="px-3 py-4 text-center">' + tot.Total_Order + '</td>' +
+                '<td class="px-4 py-4 text-right text-sky-900">' + formatRp(tot.Omzet) + '</td>' +
+                '<td class="px-4 py-4 text-right">' + formatRp(tot.Biaya_Isi_Air) + '</td>' +
+                '<td class="px-4 py-4 text-right text-amber-900">' + formatRp(tot.Total_Bagi_Hasil_Supir) + '</td>' +
+                '<td class="px-4 py-4 text-right text-rose-800">' + formatRp(tot.Total_Pengeluaran) + '</td>' +
+                '<td class="px-4 py-4 text-right text-emerald-800">' + formatRp(tot.Laba_Bersih_Bos) + '</td>' +
+              '</tr>' +
+            '</tfoot>' +
+          '</table>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function buildAbsensiMonthlyHtml_(absList, monthLabel, isLargeBos) {
+      if (!absList || !absList.length) {
+        return '<div class="p-5 rounded-2xl bg-slate-50 text-center text-slate-500 font-bold">Belum ada data supir tetap di Master_Supir.</div>';
+      }
+      var cards = '';
+      absList.forEach(function(st) {
+        var detHtml = '';
+        if (st.Detail && st.Detail.length > 0) {
+          detHtml = '<ul class="mt-2.5 space-y-1 text-xs sm:text-sm text-slate-700 border-t border-slate-200 pt-2.5">';
+          st.Detail.forEach(function(item) {
+            detHtml += '<li>• <b>' + escapeHtml(item.Tanggal) + '</b>: ' + escapeHtml(item.Keterangan) +
+              (item.Supir_Pengganti ? ' (Diganti: <b>' + escapeHtml(item.Supir_Pengganti) + '</b>)' : '') + '</li>';
+          });
+          detHtml += '</ul>';
+        } else {
+          detHtml = '<p class="mt-2 text-xs sm:text-sm text-emerald-700 font-semibold">✅ Hadir penuh tanpa absen pada periode ini.</p>';
+        }
+
+        cards += '<div class="rounded-2xl border border-slate-200 p-4 sm:p-5 bg-slate-50/70">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<h5 class="' + (isLargeBos ? 'text-lg sm:text-xl' : 'text-base') + ' font-extrabold text-slate-900">👤 ' + escapeHtml(st.Nama_Supir) + '</h5>' +
+            '<span class="px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold ' + (st.Jumlah_Tidak_Masuk > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800') + '">' +
+              st.Jumlah_Tidak_Masuk + 'x Tidak Masuk' +
+            '</span>' +
+          '</div>' +
+          detHtml +
+        '</div>';
+      });
+
+      return '<div class="space-y-3 pt-2">' +
+        '<h4 class="font-extrabold text-slate-800 ' + (isLargeBos ? 'text-xl' : 'text-base') + '">Rekap Tidak Masuk Supir Tetap (' + escapeHtml(monthLabel) + ')</h4>' +
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' + cards + '</div>' +
+      '</div>';
+    }
+
+    function renderReportSection(targetView) {
+      var d = APP_STATE.dashboard;
+      if (!d) return;
+
+      var isBos = (targetView === 'bos');
+      var period = isBos ? APP_STATE.reportPeriodBos : APP_STATE.reportPeriodAdmin;
+      var container = document.getElementById(isBos ? 'bosLaporanContent' : 'adminLaporanContent');
+
+      if (period === 'harian') {
+        container.innerHTML = buildSummaryCardsHtml_(d.rekapHarian, 'Tanggal ' + d.filterDate, isBos);
+      } else if (period === 'bulanan') {
+        var mSplit = d.filterMonth.split('-');
+        var mIdx = parseInt(mSplit[1], 10) - 1;
+        var labelBln = (NAMA_BULAN_LIST[mIdx] || d.filterMonth) + ' ' + mSplit[0];
+        container.innerHTML =
+          buildSummaryCardsHtml_(d.rekapBulanan, labelBln, isBos) +
+          buildAbsensiMonthlyHtml_(d.rekapTidakMasukBulanan, labelBln, isBos);
+      } else {
+        var rt = d.rekapTahunan;
+        var absYrCards = '';
+        (rt.Rekap_Tidak_Masuk_Tahunan || []).forEach(function(s) {
+          absYrCards += '<div class="rounded-2xl border border-slate-200 p-4 bg-slate-50 flex items-center justify-between">' +
+            '<span class="font-extrabold text-slate-800">👤 ' + escapeHtml(s.Nama_Supir) + '</span>' +
+            '<span class="px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold ' + (s.Jumlah_Tidak_Masuk > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800') + '">' +
+              s.Jumlah_Tidak_Masuk + ' Hari Tidak Masuk (' + escapeHtml(rt.Tahun) + ')' +
+            '</span>' +
+          '</div>';
+        });
+
+        container.innerHTML =
+          buildSummaryCardsHtml_(rt.Total, 'Tahun ' + rt.Tahun, isBos) +
+          buildAnnualJanDecTableHtml_(rt, isBos) +
+          (absYrCards ? '<div class="space-y-3"><h4 class="font-extrabold text-slate-800 text-base sm:text-lg">Total Ketidakhadiran Supir Tetap Tahun ' + escapeHtml(rt.Tahun) + '</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-3">' + absYrCards + '</div></div>' : '');
+      }
+    }
+
+    /* ========================================================================
+     * RENDER MODE BOS (?role=bos)
+     * ======================================================================== */
+
+    function renderBosView() {
+      var d = APP_STATE.dashboard;
+      if (!d) return;
+
+      document.getElementById('bosDateSubtitle1').textContent = 'Tanggal: ' + d.filterDate + ' • Pantauan uang setoran masuk ke Bos';
+
+      var setoranContainer = document.getElementById('bosSetoranSupirCards');
+      if (!d.setoranPerSupir.length) {
+        setoranContainer.innerHTML = '<div class="col-span-2 p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-slate-500 font-bold text-lg">Belum ada pengantaran pada tanggal ' + escapeHtml(d.filterDate) + '.</div>';
+      } else {
+        var sHtml = '';
+        d.setoranPerSupir.forEach(function(s) {
+          var lunas = s.Belum_Setor <= 0;
+          sHtml += '<div class="rounded-2xl border-2 p-6 space-y-4 ' + (lunas ? 'border-emerald-400 bg-emerald-50/50' : 'border-amber-400 bg-amber-50/50') + '">' +
+            '<div class="flex items-center justify-between gap-3">' +
+              '<div>' +
+                '<h4 class="text-xl sm:text-2xl font-extrabold text-slate-900">👤 ' + escapeHtml(s.Supir) + '</h4>' +
+                '<p class="text-base font-semibold text-slate-600">' + s.Jumlah_Order + ' Rit Jalan (' + s.Order_Selesai + ' Selesai)</p>' +
+              '</div>' +
+              '<span class="px-4 py-1.5 rounded-full text-sm font-extrabold ' + (lunas ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') + '">' +
+                (lunas ? 'SUDAH LUNAS' : 'BELUM LUNAS') +
+              '</span>' +
+            '</div>' +
+            '<div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">' +
+              '<div class="flex justify-between text-base"><span class="text-slate-600">Total Wajib Setor ke Bos:</span><b class="text-slate-900">' + formatRp(s.Total_Wajib_Setor_Bos) + '</b></div>' +
+              '<div class="flex justify-between text-base"><span class="text-slate-600">Sudah Disetor:</span><b class="text-emerald-700">' + formatRp(s.Sudah_Setor) + '</b></div>' +
+              '<div class="pt-2 border-t border-slate-200 flex justify-between items-baseline">' +
+                '<span class="font-extrabold text-slate-800 text-base">Sisa Wajib Setor:</span>' +
+                '<span class="text-2xl sm:text-3xl font-extrabold ' + (lunas ? 'text-emerald-700' : 'text-rose-700') + '">' + formatRp(s.Belum_Setor) + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        });
+        setoranContainer.innerHTML = sHtml;
+      }
+
+      var ordList = d.ordersHarian || [];
+      document.getElementById('bosOrderCountBadge').textContent = ordList.length + ' Order';
+      var bosOrdEl = document.getElementById('bosOrdersList');
+      if (!ordList.length) {
+        bosOrdEl.innerHTML = '<div class="p-8 rounded-2xl bg-slate-50 text-center text-slate-500 font-bold text-lg">Belum ada order pada tanggal ' + escapeHtml(d.filterDate) + '.</div>';
+      } else {
+        var oHtml = '';
+        ordList.forEach(function(o) {
+          var jam = [
+            o.Jam_Mulai ? 'Berangkat: ' + o.Jam_Mulai.slice(0, 5) : '',
+            o.Jam_Isi ? 'Mengisi: ' + o.Jam_Isi.slice(0, 5) : '',
+            o.Jam_Antar ? 'Mengantar: ' + o.Jam_Antar.slice(0, 5) : '',
+            o.Jam_Selesai ? 'Selesai: ' + o.Jam_Selesai.slice(0, 5) : ''
+          ].filter(Boolean).join('  •  ');
+
+          var fotoBtn = o.Foto_Bukti
+            ? '<button onclick="openPhotoByOrderId(\'' + escapeHtml(o.ID_Order) + '\')" class="px-4 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-sm">📷 Lihat Foto Bukti</button>'
+            : '';
+
+          oHtml += '<div class="rounded-2xl border border-slate-200 p-5 bg-slate-50/60 space-y-2">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-2.5">' +
+                '<span class="text-lg sm:text-xl font-extrabold text-slate-900">' + escapeHtml(o.Pelanggan) + '</span>' +
+                '<span class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 font-extrabold text-sm">' + escapeHtml(o.Kapasitas) + '</span>' +
+              '</div>' +
+              getStatusBadgeHtml(o.Status) +
+            '</div>' +
+            '<p class="text-base text-slate-700">Mobil: <b>' + escapeHtml(o.Armada) + '</b>  •  Supir: <b>' + escapeHtml(o.Supir) + '</b>  •  Sumber: <b>' + escapeHtml(o.Sumber_Air) + '</b></p>' +
+            (jam ? '<p class="text-sm sm:text-base font-semibold text-sky-900 bg-white px-3.5 py-2 rounded-xl border border-slate-200">⏱️ ' + jam + '</p>' : '') +
+            '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
+              '<span class="text-base font-bold text-slate-700">Bagian Bos: <b class="text-emerald-800">' + formatRp(o.Bagian_Bos) + '</b> (' + escapeHtml(o.Status_Setoran) + ')</span>' +
+              fotoBtn +
+            '</div>' +
+          '</div>';
+        });
+        bosOrdEl.innerHTML = oHtml;
+      }
+
+      switchReportPeriod('bos', APP_STATE.reportPeriodBos, false);
+    }
+
+    /* ========================================================================
+     * LOGIKA MODE SUPIR (?orderId=XXX) - FOTO WAJIB & KOMPRESI 800px JPEG 0.6
+     * ======================================================================== */
+
+    function populateSupirDemoPicker() {
+      if (!APP_STATE.dashboard || APP_STATE.lockedDirectMode) return;
+      var sel = document.getElementById('supirDemoSelect');
+      if (!sel) return;
+      var orders = APP_STATE.dashboard.ordersHarian || [];
+      var prev = sel.value;
+
+      var html = '<option value="">-- Pilih Order (' + orders.length + ') --</option>';
+      orders.forEach(function(o) {
+        var shortName = o.Pelanggan.length > 22 ? (o.Pelanggan.slice(0, 22) + '...') : o.Pelanggan;
+        html += '<option value="' + escapeHtml(o.ID_Order) + '">' +
+          escapeHtml(o.ID_Order) + ' - ' + escapeHtml(shortName) + ' [' + escapeHtml(o.Status) + ']' +
+          '</option>';
+      });
+      sel.innerHTML = html;
+
+      if (prev && orders.some(function(o) { return o.ID_Order === prev; })) {
+        sel.value = prev;
+      } else if (!APP_STATE.currentSupirOrder && orders.length > 0) {
+        sel.value = orders[0].ID_Order;
+        loadSupirOrderById(orders[0].ID_Order);
+      }
+    }
+
+    function loadSupirOrderById(orderId) {
+      if (!orderId) {
+        document.getElementById('supirOrderCard').classList.add('hidden');
+        document.getElementById('supirNotFoundBox').classList.remove('hidden');
+        return;
+      }
+
+      showLoading('Memuat detail pengantaran...');
+      apiGet('getOrderForSupir', { orderId: orderId })
+        .then(function(res) {
+          hideLoading();
+          if (!res || !res.success) {
+            document.getElementById('supirOrderCard').classList.add('hidden');
+            document.getElementById('supirNotFoundBox').classList.remove('hidden');
+            document.getElementById('supirNotFoundMsg').textContent = (res && res.message) ? res.message : 'Order tidak ditemukan.';
+            return;
+          }
+
+          APP_STATE.currentSupirOrder = res.order;
+          APP_STATE.pendingCompressedPhoto = '';
+          document.getElementById('supirFotoInput').value = '';
+          document.getElementById('supirPhotoPreviewBox').classList.add('hidden');
+
+          renderSupirOrderView();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal memuat order: ' + err.message, 'error');
+        });
+    }
+
+    function renderSupirOrderView() {
+      var o = APP_STATE.currentSupirOrder;
+      if (!o) return;
+
+      document.getElementById('supirNotFoundBox').classList.add('hidden');
+      document.getElementById('supirOrderCard').classList.remove('hidden');
+
+      document.getElementById('supOrderId').textContent = o.ID_Order + ' • ' + o.Tanggal;
+      document.getElementById('supStatusBadge').textContent = o.Status;
+      document.getElementById('supPelangganNama').textContent = o.Pelanggan;
+      document.getElementById('supKapasitas').textContent = o.Kapasitas;
+      document.getElementById('supArmadaSupir').textContent = o.Armada + ' (' + o.Supir + ')';
+      document.getElementById('supSumberAir').textContent = o.Sumber_Air;
+      document.getElementById('supPatokanAlamat').textContent = o.Patokan_Alamat || '-';
+      document.getElementById('supPosisiTandon').textContent = o.Posisi_Tandon || '-';
+
+      var mapsPlg = buildOpenableMapsUrl(o.Maps_Pelanggan, o.Lat_Pelanggan, o.Lng_Pelanggan, o.Patokan_Alamat);
+      var btnMaps = document.getElementById('supBtnGoogleMaps');
+      if (mapsPlg) {
+        btnMaps.href = mapsPlg;
+        btnMaps.classList.remove('hidden');
+      } else {
+        btnMaps.classList.add('hidden');
+      }
+
+      var mapsSmb = buildOpenableMapsUrl(o.Maps_Sumber, o.Lat_Sumber, o.Lng_Sumber, o.Sumber_Air);
+      var btnSmb = document.getElementById('supBtnMapsSumber');
+      if (mapsSmb) {
+        btnSmb.href = mapsSmb;
+        btnSmb.classList.remove('hidden');
+      } else {
+        btnSmb.classList.add('hidden');
+      }
+
+      var waPlg = formatWaForLink(o.No_WA_Pelanggan);
+      var btnWaPlg = document.getElementById('supBtnWaPelanggan');
+      if (waPlg) {
+        btnWaPlg.href = 'https://wa.me/' + waPlg;
+        btnWaPlg.classList.remove('hidden');
+      } else {
+        btnWaPlg.classList.add('hidden');
+      }
+
+      var existPhotoBox = document.getElementById('supirExistingPhotoBox');
+      if (o.Foto_Bukti) {
+        existPhotoBox.classList.remove('hidden');
+      } else {
+        existPhotoBox.classList.add('hidden');
+      }
+
+      var rewardBox = document.getElementById('supirRewardBox');
+      if (o.Status === 'Selesai') {
+        document.getElementById('supirRewardNominal').textContent = formatRp(o.Bagi_Hasil_Supir);
+        rewardBox.classList.remove('hidden');
+      } else {
+        rewardBox.classList.add('hidden');
+      }
+
+      // Render 4 Tombol Status Berurutan + Validasi WAJIB Foto Bukti sebelum "Selesai"
+      var sequence = ['Menunggu', 'Menuju Pengisian', 'Sedang Mengisi', 'Menuju Konsumen', 'Selesai'];
+      var currIdx = sequence.indexOf(o.Status);
+      if (currIdx === -1) currIdx = 0;
+
+      var hasPhotoReady = Boolean(APP_STATE.pendingCompressedPhoto || o.Foto_Bukti);
+
+      var stepsMeta = [
+        { idx: 1, status: 'Menuju Pengisian', label: '1. Menuju Pengisian', jam: o.Jam_Mulai, icon: '🚛' },
+        { idx: 2, status: 'Sedang Mengisi',   label: '2. Sedang Mengisi',   jam: o.Jam_Isi,   icon: '💧' },
+        { idx: 3, status: 'Menuju Konsumen',  label: '3. Menuju Konsumen',  jam: o.Jam_Antar, icon: '🛣️' },
+        { idx: 4, status: 'Selesai',          label: '4. Selesai',          jam: o.Jam_Selesai, icon: '✅' }
+      ];
+
+      var html = '';
+      stepsMeta.forEach(function(st) {
+        var isDone = currIdx >= st.idx;
+        var isNextActive = (currIdx + 1 === st.idx);
+
+        if (isDone) {
+          html += '<div class="w-full py-3.5 px-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 flex items-center justify-between gap-2">' +
+            '<span class="font-extrabold text-sm sm:text-base">✅ ' + escapeHtml(st.label) + '</span>' +
+            '<span class="font-mono text-xs font-bold bg-emerald-200/70 px-2.5 py-1 rounded-lg shrink-0">' + escapeHtml(st.jam || 'Tercatat') + '</span>' +
+          '</div>';
+        } else if (isNextActive) {
+          // Khusus tahap ke-4 ("Selesai"), tombol dikunci sampai Foto Bukti diambil
+          if (st.status === 'Selesai' && !hasPhotoReady) {
+            html += '<div class="space-y-2">' +
+              '<button type="button" disabled class="w-full py-4 px-5 rounded-2xl bg-slate-200 border-2 border-amber-400 text-slate-500 font-extrabold text-base flex items-center justify-between cursor-not-allowed">' +
+                '<span>📷 4. Selesai (Wajib Foto Dulu)</span>' +
+                '<span class="text-[11px] bg-amber-200 text-amber-950 px-2.5 py-1 rounded-lg uppercase">Terkunci</span>' +
+              '</button>' +
+              '<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">' +
+                '⚠️ Ambil Foto Bukti Pengantaran pada kotak kamera di atas terlebih dahulu agar tombol "4. Selesai" bisa diklik.' +
+              '</div>' +
+            '</div>';
+          } else {
+            var activeColor = (st.status === 'Selesai')
+              ? 'bg-emerald-600 hover:bg-emerald-700 ring-4 ring-emerald-200'
+              : 'bg-sky-700 hover:bg-sky-800 ring-4 ring-sky-200';
+            html += '<button type="button" onclick="handleSupirStepClick(\'' + st.status + '\')" class="w-full py-4 px-5 rounded-2xl text-white font-extrabold text-base sm:text-lg shadow-lg flex items-center justify-between gap-2 transition transform active:scale-[0.99] ' + activeColor + '">' +
+              '<span>' + st.icon + ' Tekan: ' + escapeHtml(st.label) + '</span>' +
+              '<span class="text-xs bg-white/20 px-2.5 py-1 rounded-lg uppercase shrink-0">Aktif</span>' +
+            '</button>';
+          }
+        } else {
+          html += '<button type="button" disabled class="w-full py-3.5 px-4 rounded-2xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-sm sm:text-base flex items-center justify-between cursor-not-allowed">' +
+            '<span>🔒 ' + escapeHtml(st.label) + '</span>' +
+            '<span class="text-xs">Menunggu urutan</span>' +
+          '</button>';
+        }
+      });
+
+      document.getElementById('supirStepsContainer').innerHTML = html;
+    }
+
+    /**
+     * Kompresi Foto Otomatis di Browser via HTML5 Canvas:
+     * Lebar maksimal 800px, format JPEG kualitas 0.6
+     */
+    function handleSupirPhotoSelected(event) {
+      var file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        var img = new Image();
+        img.onload = function() {
+          var maxWidth = 800;
+          var targetW = img.width;
+          var targetH = img.height;
+
+          if (targetW > maxWidth) {
+            targetH = Math.round((targetH * maxWidth) / targetW);
+            targetW = maxWidth;
+          }
+
+          var canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          var compressedDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+          APP_STATE.pendingCompressedPhoto = compressedDataUrl;
+
+          var approxKb = Math.round((compressedDataUrl.length * 3) / 4 / 1024);
+          document.getElementById('supirPhotoPreviewImg').src = compressedDataUrl;
+          document.getElementById('supirPhotoInfoText').textContent =
+            '✅ Foto terkompresi siap dikirim (' + targetW + 'x' + targetH + 'px • ~' + approxKb + ' KB)';
+          document.getElementById('supirPhotoPreviewBox').classList.remove('hidden');
+
+          // Segarkan tombol status agar tombol "4. Selesai" langsung terbuka bila sudah di tahap akhir
+          renderSupirOrderView();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleSupirStepClick(nextStatus) {
+      var ord = APP_STATE.currentSupirOrder;
+      if (!ord) return;
+
+      if (nextStatus === 'Selesai' && !APP_STATE.pendingCompressedPhoto && !ord.Foto_Bukti) {
+        showToast('Wajib ambil Foto Bukti pengantaran terlebih dahulu!', 'error');
+        return;
+      }
+
+      showLoading('Mencatat status "' + nextStatus + '"...');
+      apiPost('updateOrderStatus', {
+        orderId: ord.ID_Order,
+        nextStatus: nextStatus,
+        fotoDataUrl: APP_STATE.pendingCompressedPhoto || ''
+      })
+        .then(function(res) {
+          hideLoading();
+          if (res && res.success) {
+            APP_STATE.currentSupirOrder = res.order;
+            APP_STATE.pendingCompressedPhoto = '';
+            document.getElementById('supirPhotoPreviewBox').classList.add('hidden');
+            renderSupirOrderView();
+
+            if (nextStatus === 'Selesai') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              showToast('Pengantaran Selesai! Bagi hasil Anda telah ditampilkan.', 'success');
+            } else {
+              showToast('Status diperbarui: ' + nextStatus, 'success');
+            }
+
+            if (APP_STATE.dashboard && !APP_STATE.lockedDirectMode) {
+              reloadDashboardData();
+            }
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast(err.message, 'error');
+        });
+    }
+
+    function openCurrentSupirPhoto() {
+      var ord = APP_STATE.currentSupirOrder;
+      if (ord && ord.Foto_Bukti) {
+        openPhotoModal(ord.Foto_Bukti, 'Foto Bukti • ' + ord.ID_Order);
+      }
+    }
+  </script>
+</body>
+</html>
