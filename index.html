@@ -104,9 +104,70 @@
   </div>
 
   <!-- ========================================================================
-       HEADER NAVIGASI ADMIN (DISEMBUNYIKAN TOTAL PADA ?orderId=XXX & ?role=bos)
+       LAYAR KUNCI PIN KEAMANAN (ADMIN & BOS)
        ======================================================================== -->
-  <header id="topRoleBar" class="bg-sky-900 text-white shadow-md sticky top-0 z-30">
+  <section id="pinLockScreen" class="hidden flex-1 flex items-center justify-center px-4 py-10">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-8 space-y-5">
+      <div class="text-center space-y-2">
+        <img src="./logo.png" alt="Way Betung Bumindo" class="w-20 h-20 mx-auto rounded-2xl object-contain p-1 border border-slate-100 shadow-sm" />
+        <span id="pinRoleBadge" class="inline-block px-3 py-1 rounded-full bg-sky-100 text-sky-900 text-xs font-extrabold uppercase tracking-wider">
+          Akses Terkunci PIN
+        </span>
+        <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Way Betung Bumindo</h1>
+        <p id="pinSubtitleText" class="text-xs sm:text-sm text-slate-500">
+          Masukkan PIN Admin atau PIN Bos untuk membuka sistem.
+        </p>
+      </div>
+
+      <!-- Kotak Info / Error pada Layar Kunci PIN -->
+      <div id="pinNoticeBox" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm font-semibold text-center"></div>
+      <div id="pinErrorBox" class="hidden p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold text-center"></div>
+
+      <form id="formVerifyPin" onsubmit="handleVerifyPinSubmit(event)" class="space-y-4">
+        <div>
+          <label for="pinInputField" class="block text-xs font-extrabold uppercase text-slate-600 mb-1.5 text-center">
+            Kode PIN Keamanan
+          </label>
+          <div class="relative">
+            <input
+              type="password"
+              id="pinInputField"
+              inputmode="numeric"
+              autocomplete="current-password"
+              required
+              placeholder="••••••"
+              class="w-full border-2 border-slate-300 focus:border-sky-700 rounded-2xl px-4 py-3.5 text-center text-2xl font-extrabold tracking-[0.35em] text-slate-900 outline-none transition"
+            />
+            <button
+              type="button"
+              onclick="togglePinVisibility()"
+              id="btnTogglePinEye"
+              class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1"
+            >
+              Lihat
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          id="btnSubmitPin"
+          class="w-full py-3.5 px-5 rounded-2xl bg-sky-800 hover:bg-sky-900 text-white font-extrabold text-base shadow-md transition"
+        >
+          🔓 Buka Aplikasi
+        </button>
+      </form>
+
+      <p class="text-[11px] text-center text-slate-400 leading-relaxed">
+        PIN cukup dimasukkan 1 kali di perangkat ini. Supir tidak memerlukan PIN jika membuka langsung dari link tugas WhatsApp yang valid.
+      </p>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       HEADER NAVIGASI ADMIN (DISEMBUNYIKAN TOTAL PADA ?orderId=XXX, ?role=bos & SAAT TERKUNCI)
+       ======================================================================== -->
+  <header id="topRoleBar" class="hidden bg-sky-900 text-white shadow-md sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <img src="./logo.png" alt="Logo Way Betung Bumindo" class="w-11 h-11 rounded-xl bg-white p-0.5 object-contain shadow shrink-0" />
@@ -122,7 +183,7 @@
           📲 Install App
         </button>
 
-        <!-- Tab Switcher 3 Role (Hanya tampil saat masuk dari halaman utama Admin) -->
+        <!-- Tab Switcher 3 Role (Hanya tampil saat login sebagai Admin) -->
         <div id="roleSwitcherTabs" class="flex items-center bg-sky-950/75 p-1 rounded-xl gap-1 text-xs sm:text-sm">
           <button id="btnRoleAdmin" onclick="switchRole('admin')" class="px-3 py-1.5 rounded-lg font-bold transition">
             Admin
@@ -134,6 +195,16 @@
             Mode Supir
           </button>
         </div>
+
+        <!-- Tombol Kecil Keluar / Kunci PIN di Pojok -->
+        <button
+          type="button"
+          onclick="lockAndLogoutSession()"
+          title="Kunci kembali aplikasi & hapus sesi PIN di browser ini"
+          class="px-3 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm transition"
+        >
+          🔒 Keluar / Kunci
+        </button>
       </div>
     </div>
   </header>
@@ -783,6 +854,14 @@
         <button onclick="reloadDashboardData()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-base shadow transition">
           ↻ Segarkan Data
         </button>
+        <button
+          type="button"
+          onclick="lockAndLogoutSession()"
+          title="Kunci kembali aplikasi di perangkat ini"
+          class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-rose-600 text-white border border-white/25 font-extrabold text-sm sm:text-base transition"
+        >
+          🔒 Keluar / Kunci
+        </button>
       </div>
     </div>
 
@@ -1046,11 +1125,16 @@
       API_URL.indexOf("http") === 0
     );
 
+    const AUTH_STORAGE_KEY = 'wbb_pin_session_v1';
+
     var deferredPwaPrompt = null;
     var mapsResolveDebounceTimer = null;
 
     var APP_STATE = {
       role: 'admin',
+      authRole: '',      // 'admin' atau 'bos' setelah verifikasi PIN berhasil
+      authToken: '',     // Token terenkripsi SHA-256 dari backend Code.gs
+      requestedPinRole: '', // 'bos' jika datang dari ?role=bos, '' jika default
       adminTab: 'order',
       lockedDirectMode: false,
       initialOrderId: '',
@@ -1069,6 +1153,163 @@
       orderLayer: null,
       armadaGpsLayer: null
     };
+
+    /* ========================================================================
+     * MANAJEMEN SESI PIN (localStorage - Cukup Login 1x di Perangkat)
+     * ======================================================================== */
+
+    function getSavedAuthSession() {
+      try {
+        var raw = localStorage.getItem(AUTH_STORAGE_KEY);
+        if (!raw) return null;
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.authToken && (parsed.role === 'admin' || parsed.role === 'bos')) {
+          return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function saveAuthSession(role, authToken) {
+      APP_STATE.authRole = role;
+      APP_STATE.authToken = authToken;
+      try {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+          role: role,
+          authToken: authToken
+        }));
+      } catch (e) {}
+    }
+
+    function clearAuthSession() {
+      APP_STATE.authRole = '';
+      APP_STATE.authToken = '';
+      APP_STATE.dashboard = null;
+      try {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      } catch (e) {}
+    }
+
+    function togglePinVisibility() {
+      var inp = document.getElementById('pinInputField');
+      var btn = document.getElementById('btnTogglePinEye');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = 'Sembunyi';
+      } else {
+        inp.type = 'password';
+        btn.textContent = 'Lihat';
+      }
+    }
+
+    function showPinLockScreen(options) {
+      options = options || {};
+      document.getElementById('topRoleBar').classList.add('hidden');
+      document.getElementById('viewAdmin').classList.add('hidden');
+      document.getElementById('viewBos').classList.add('hidden');
+      document.getElementById('viewSupir').classList.add('hidden');
+      document.getElementById('setupPromptSection').classList.add('hidden');
+      document.getElementById('supirStandaloneHeader').classList.add('hidden');
+
+      var reqRole = options.requestedRole || APP_STATE.requestedPinRole || '';
+      APP_STATE.requestedPinRole = reqRole;
+
+      var badgeEl = document.getElementById('pinRoleBadge');
+      var subEl = document.getElementById('pinSubtitleText');
+      if (reqRole === 'bos') {
+        badgeEl.textContent = 'Mode Pantau Bos';
+        subEl.textContent = 'Masukkan PIN Bos untuk melihat laporan & setoran harian.';
+      } else {
+        badgeEl.textContent = 'Akses Terkunci PIN';
+        subEl.textContent = 'Masukkan PIN Admin atau PIN Bos untuk membuka aplikasi.';
+      }
+
+      var noticeEl = document.getElementById('pinNoticeBox');
+      if (options.notice) {
+        noticeEl.textContent = options.notice;
+        noticeEl.classList.remove('hidden');
+      } else {
+        noticeEl.classList.add('hidden');
+      }
+
+      var errEl = document.getElementById('pinErrorBox');
+      if (options.error) {
+        errEl.textContent = options.error;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.classList.add('hidden');
+      }
+
+      var pinInput = document.getElementById('pinInputField');
+      pinInput.value = '';
+      document.getElementById('pinLockScreen').classList.remove('hidden');
+      setTimeout(function() { pinInput.focus(); }, 80);
+    }
+
+    function lockAndLogoutSession() {
+      clearAuthSession();
+      var urlParams = new URLSearchParams(window.location.search || '');
+      var paramRole = (urlParams.get('role') || '').trim().toLowerCase();
+      showPinLockScreen({
+        requestedRole: paramRole === 'bos' ? 'bos' : '',
+        notice: 'Aplikasi berhasil dikunci. Masukkan PIN untuk masuk kembali.'
+      });
+    }
+
+    function handleVerifyPinSubmit(e) {
+      e.preventDefault();
+      var pinVal = (document.getElementById('pinInputField').value || '').trim();
+      if (!pinVal) return;
+
+      document.getElementById('pinErrorBox').classList.add('hidden');
+      showLoading('Memverifikasi PIN keamanan...');
+
+      apiPost('verifyPin', {
+        pin: pinVal,
+        requestedRole: APP_STATE.requestedPinRole || ''
+      })
+        .then(function(res) {
+          hideLoading();
+          if (!res || !res.success || !res.authToken) {
+            document.getElementById('pinErrorBox').textContent = (res && res.message) ? res.message : 'PIN salah.';
+            document.getElementById('pinErrorBox').classList.remove('hidden');
+            return;
+          }
+
+          saveAuthSession(res.role, res.authToken);
+          document.getElementById('pinLockScreen').classList.add('hidden');
+          enterAuthenticatedApp_(res.role);
+        })
+        .catch(function(err) {
+          hideLoading();
+          document.getElementById('pinErrorBox').textContent = err.message || 'PIN tidak sesuai.';
+          document.getElementById('pinErrorBox').classList.remove('hidden');
+        });
+    }
+
+    function enterAuthenticatedApp_(verifiedRole) {
+      var urlParams = new URLSearchParams(window.location.search || '');
+      var paramRole = (urlParams.get('role') || '').trim().toLowerCase();
+
+      // Jika login memakai PIN_BOS ATAU URL memang ?role=bos -> Buka Mode Bos (sembunyikan bar Admin)
+      if (verifiedRole === 'bos' || paramRole === 'bos') {
+        APP_STATE.role = 'bos';
+        APP_STATE.lockedDirectMode = true;
+        document.getElementById('topRoleBar').classList.add('hidden');
+        document.getElementById('supirDemoPickerBox').classList.add('hidden');
+        switchRole('bos', true);
+        reloadDashboardData();
+        return;
+      }
+
+      // Login memakai PIN_ADMIN di URL utama -> Buka Mode Admin lengkap
+      APP_STATE.role = 'admin';
+      APP_STATE.lockedDirectMode = false;
+      document.getElementById('topRoleBar').classList.remove('hidden');
+      switchRole('admin', true);
+      switchAdminTab(APP_STATE.adminTab || 'order');
+      reloadDashboardData();
+    }
 
     /* ========================================================================
      * REGISTRASI SERVICE WORKER & TOMBOL INSTALL PWA
@@ -1110,24 +1351,40 @@
      * ======================================================================== */
 
     function apiGet(action, params) {
-      if (!IS_API_CONFIGURED) {
-        return Promise.resolve(runLocalMock_(action, params || {}));
+      var reqParams = Object.assign({}, params || {});
+      if (APP_STATE.authToken && !reqParams.authToken) {
+        reqParams.authToken = APP_STATE.authToken;
       }
-      var qs = ['action=' + encodeURIComponent(action)];
-      if (params) {
-        Object.keys(params).forEach(function(k) {
-          if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
-            qs.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k]));
+
+      if (!IS_API_CONFIGURED) {
+        return Promise.resolve(runLocalMock_(action, reqParams)).then(function(json) {
+          if (json && json.authError) {
+            clearAuthSession();
+            showPinLockScreen({ error: json.message || 'Sesi PIN berakhir, silakan masukkan PIN kembali.' });
+            throw new Error(json.message || 'Sesi terkunci.');
           }
+          return json;
         });
       }
+
+      var qs = ['action=' + encodeURIComponent(action)];
+      Object.keys(reqParams).forEach(function(k) {
+        if (reqParams[k] !== undefined && reqParams[k] !== null && reqParams[k] !== '') {
+          qs.push(encodeURIComponent(k) + '=' + encodeURIComponent(reqParams[k]));
+        }
+      });
       var sep = API_URL.indexOf('?') === -1 ? '?' : '&';
       var fullUrl = API_URL + sep + qs.join('&');
 
       return fetch(fullUrl, { method: 'GET', redirect: 'follow' })
         .then(function(resp) { return resp.json(); })
         .then(function(json) {
-          if (json && json.success === false && json.message && !json.order) {
+          if (json && json.authError) {
+            clearAuthSession();
+            showPinLockScreen({ error: json.message || 'PIN berubah atau tidak valid. Silakan masukkan PIN kembali.' });
+            throw new Error(json.message || 'Sesi terkunci.');
+          }
+          if (json && json.success === false && json.message && !json.order && !json.invalidOrderId) {
             throw new Error(json.message);
           }
           return json;
@@ -1135,11 +1392,21 @@
     }
 
     function apiPost(action, payload) {
+      var bodyObj = Object.assign({}, payload || {}, { action: action });
+      if (APP_STATE.authToken && !bodyObj.authToken && action !== 'verifyPin') {
+        bodyObj.authToken = APP_STATE.authToken;
+      }
+
       if (!IS_API_CONFIGURED) {
         return new Promise(function(resolve, reject) {
           setTimeout(function() {
             try {
-              resolve(runLocalMock_(action, payload || {}));
+              var res = runLocalMock_(action, bodyObj);
+              if (res && res.authError && action !== 'verifyPin') {
+                clearAuthSession();
+                showPinLockScreen({ error: res.message });
+              }
+              resolve(res);
             } catch (err) {
               reject(err);
             }
@@ -1147,7 +1414,6 @@
         });
       }
 
-      var bodyObj = Object.assign({}, payload || {}, { action: action });
       return fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1156,6 +1422,14 @@
       })
         .then(function(resp) { return resp.json(); })
         .then(function(json) {
+          if (action === 'verifyPin') {
+            return json;
+          }
+          if (json && json.authError) {
+            clearAuthSession();
+            showPinLockScreen({ error: json.message || 'PIN tidak valid. Silakan login kembali.' });
+            throw new Error(json.message || 'Akses ditolak.');
+          }
           if (json && json.success === false) {
             throw new Error(json.message || 'Permintaan gagal diproses server.');
           }
@@ -1207,6 +1481,18 @@
 
     function runLocalMock_(action, data) {
       var db = LOCAL_MOCK_DB;
+      if (action === 'verifyPin') {
+        var p = String(data.pin || '').trim();
+        if (p === '123456') return { success: true, role: 'admin', authToken: 'mock-token-admin' };
+        if (p === '112233') return { success: true, role: 'bos', authToken: 'mock-token-bos' };
+        return { success: false, authError: true, message: 'PIN salah (Demo: Admin 123456 / Bos 112233).' };
+      }
+      var publicActions = ['ping', 'verifyPin', 'getOrderForSupir', 'updateOrderStatus'];
+      if (publicActions.indexOf(action) === -1) {
+        if (data.authToken !== 'mock-token-admin' && data.authToken !== 'mock-token-bos') {
+          return { success: false, authError: true, message: 'PIN diperlukan.' };
+        }
+      }
       if (action === 'setupDatabase') return { success: true, message: 'Simulasi setupDatabase berhasil.' };
       if (action === 'resolveMapsLink') {
         var pt = parseLatLngClient(data.url || '');
@@ -1286,9 +1572,10 @@
         return { success: true, order: created };
       }
       if (action === 'getOrderForSupir') {
-        var oid = String(data.orderId || '').toLowerCase();
+        var oid = String(data.orderId || '').trim().toLowerCase();
+        if (!oid) return { success: false, invalidOrderId: true, message: 'ID Order kosong.' };
         var found = db.orders.find(function(x) { return x.ID_Order.toLowerCase() === oid; });
-        if (!found) return { success: false, message: 'Order tidak ditemukan.' };
+        if (!found) return { success: false, invalidOrderId: true, message: 'Order tidak ditemukan.' };
         var smb = db.sumberAir.find(function(s) { return s.Nama_Sumber === found.Sumber_Air; }) || {};
         return { success: true, order: Object.assign({}, found, { Maps_Sumber: smb.Maps_Url || '' }) };
       }
@@ -1624,11 +1911,21 @@
       initReportSelectControls();
 
       var urlParams = new URLSearchParams(window.location.search || '');
+      var hasOrderParam = urlParams.has('orderId');
       var paramOrderId = (urlParams.get('orderId') || '').trim();
       var paramRole = (urlParams.get('role') || '').trim().toLowerCase();
 
-      // 1. Jika dibuka lewat ?orderId=XXX -> Kunci di Mode Supir, sembunyikan bar atas & dropdown simulasi
-      if (paramOrderId) {
+      // 1. Jika URL mengandung ?orderId=...
+      if (hasOrderParam) {
+        // Jika ?orderId= kosong -> arahkan langsung ke layar kunci PIN
+        if (!paramOrderId) {
+          showPinLockScreen({
+            notice: '⚠️ Link Order kosong atau tidak valid. Masukkan PIN jika Anda Admin atau Bos.'
+          });
+          return;
+        }
+
+        // Buka Mode Supir TANPA PIN & TANPA Login (bila nanti orderId ternyata tidak valid di DB, otomatis dialihkan ke layar PIN)
         APP_STATE.role = 'supir';
         APP_STATE.initialOrderId = paramOrderId;
         APP_STATE.lockedDirectMode = true;
@@ -1642,24 +1939,44 @@
         return;
       }
 
-      // 2. Jika dibuka lewat ?role=bos -> Kunci di Mode Bos, sembunyikan bar navigasi atas & dropdown simulasi
-      if (paramRole === 'bos') {
-        APP_STATE.role = 'bos';
-        APP_STATE.lockedDirectMode = true;
-
-        document.getElementById('topRoleBar').classList.add('hidden');
-        document.getElementById('supirDemoPickerBox').classList.add('hidden');
-
-        switchRole('bos', true);
-        reloadDashboardData();
+      // Jika seseorang mencoba mengetik ?role=supir tanpa orderId -> arahkan ke layar kunci PIN
+      if (paramRole === 'supir') {
+        showPinLockScreen({
+          notice: '⚠️ Mode Supir hanya dapat dibuka melalui link order unik dari WhatsApp. Masukkan PIN Admin/Bos untuk melanjutkan.'
+        });
         return;
       }
 
-      // 3. Default Mode Admin
-      APP_STATE.role = (paramRole === 'supir') ? 'supir' : 'admin';
-      switchRole(APP_STATE.role, true);
-      switchAdminTab('order');
-      reloadDashboardData();
+      // 2. Mode Bos (?role=bos) atau Mode Admin (default) -> Cek sesi PIN tersimpan di localStorage
+      var savedSession = getSavedAuthSession();
+
+      if (paramRole === 'bos') {
+        APP_STATE.requestedPinRole = 'bos';
+        if (savedSession && (savedSession.role === 'bos' || savedSession.role === 'admin')) {
+          APP_STATE.authRole = savedSession.role;
+          APP_STATE.authToken = savedSession.authToken;
+          enterAuthenticatedApp_('bos');
+        } else {
+          showPinLockScreen({ requestedRole: 'bos' });
+        }
+        return;
+      }
+
+      // 3. Default URL (Mode Admin, atau Bos yang membuka ikon PWA dari Home Screen)
+      if (savedSession) {
+        // Jika eksplisit menulis ?role=admin tapi token yang tersimpan hanya milik Bos -> minta PIN Admin
+        if (paramRole === 'admin' && savedSession.role !== 'admin') {
+          showPinLockScreen({
+            notice: 'Masukkan PIN Admin untuk membuka halaman operasional Admin.'
+          });
+          return;
+        }
+        APP_STATE.authRole = savedSession.role;
+        APP_STATE.authToken = savedSession.authToken;
+        enterAuthenticatedApp_(savedSession.role);
+      } else {
+        showPinLockScreen({ requestedRole: '' });
+      }
     });
 
     function initReportSelectControls() {
@@ -3319,6 +3636,12 @@
 
     function loadSupirOrderById(orderId) {
       if (!orderId) {
+        if (APP_STATE.lockedDirectMode) {
+          showPinLockScreen({
+            notice: '⚠️ Link Order kosong atau tidak valid. Halaman telah dikunci dengan PIN.'
+          });
+          return;
+        }
         document.getElementById('supirOrderCard').classList.add('hidden');
         document.getElementById('supirNotFoundBox').classList.remove('hidden');
         return;
@@ -3329,6 +3652,13 @@
         .then(function(res) {
           hideLoading();
           if (!res || !res.success) {
+            // Jika dibuka lewat URL ?orderId=XXX namun ID tidak valid / tidak ditemukan -> arahkan ke layar kunci PIN
+            if (APP_STATE.lockedDirectMode) {
+              showPinLockScreen({
+                notice: '⚠️ ID Order "' + orderId + '" tidak valid atau tidak ditemukan. Masukkan PIN jika Anda Admin atau Bos.'
+              });
+              return;
+            }
             document.getElementById('supirOrderCard').classList.add('hidden');
             document.getElementById('supirNotFoundBox').classList.remove('hidden');
             document.getElementById('supirNotFoundMsg').textContent = (res && res.message) ? res.message : 'Order tidak ditemukan.';
@@ -3344,6 +3674,12 @@
         })
         .catch(function(err) {
           hideLoading();
+          if (APP_STATE.lockedDirectMode) {
+            showPinLockScreen({
+              notice: '⚠️ Tidak dapat memuat order "' + orderId + '". Masukkan PIN jika Anda Admin atau Bos.'
+            });
+            return;
+          }
           showToast('Gagal memuat order: ' + err.message, 'error');
         });
     }
