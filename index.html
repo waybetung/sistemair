@@ -285,7 +285,7 @@
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
         <p class="text-xs font-bold text-slate-500 uppercase">Sisa Belum Disetor</p>
         <p id="admStatBelumSetor" class="text-xl sm:text-2xl font-extrabold text-amber-600 mt-1">Rp 0</p>
-        <p class="text-xs text-slate-500 mt-0.5">Wajib ditagih ke supir</p>
+        <p class="text-xs text-slate-500 mt-0.5">Sisa bersih tunai (setelah bagi hasil)</p>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
         <p class="text-xs font-bold text-slate-500 uppercase">Pengeluaran Bos</p>
@@ -472,6 +472,20 @@
               </div>
             </div>
 
+            <!-- METODE PEMBAYARAN (TUNAI / TRANSFER / TEMPO) -->
+            <div class="bg-violet-50/70 border border-violet-200 rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="ordMetodeBayar" class="block text-xs font-extrabold text-violet-900 uppercase tracking-wide">6. Metode Pembayaran</label>
+                <span id="ordStatusLunasBadge" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-800 border-emerald-300">Lunas</span>
+              </div>
+              <select id="ordMetodeBayar" onchange="onMetodeBayarChange()" class="w-full border border-violet-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-white">
+                <option value="Tunai" selected>💵 Tunai (dibayar ke supir)</option>
+                <option value="Transfer">🏦 Transfer (langsung ke rekening Bos)</option>
+                <option value="Tempo">🗓️ Tempo (bayar belakangan / piutang)</option>
+              </select>
+              <p id="ordMetodeBayarHint" class="text-[11px] text-violet-900/80">Status pembayaran otomatis: <b>Lunas</b>. Uang tunai dipegang supir dan masuk hitungan setoran.</p>
+            </div>
+
             <button type="submit" class="w-full py-3.5 px-5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-sm sm:text-base shadow-md transition">
               ✅ Simpan Order &amp; Siapkan Pesan WA Supir
             </button>
@@ -498,6 +512,20 @@
               <button type="button" onclick="previewLastOrderAsSupir()" class="flex-1 py-2 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">
                 🚚 Tes Buka Layar Supir
               </button>
+            </div>
+
+            <!-- BAGIKAN LINK LACAK PESANAN KE PELANGGAN (?track=ORD-XXX) -->
+            <div class="pt-3 border-t border-emerald-200 space-y-2">
+              <p class="text-[11px] font-extrabold uppercase text-indigo-900">Link Lacak Pesanan Pelanggan</p>
+              <a id="btnSendTrackWa" href="#" target="_blank" rel="noopener" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow flex items-center justify-center gap-2 transition">
+                <span>📍</span> Kirim Link Lacak ke Pelanggan
+              </a>
+              <div class="flex items-center gap-2">
+                <input id="trackLinkPreview" type="text" readonly class="flex-1 min-w-0 border border-indigo-200 rounded-xl px-3 py-2 text-[11px] font-mono text-indigo-900 bg-white" />
+                <button type="button" onclick="copyLastTrackingLink()" class="shrink-0 py-2 px-3 rounded-xl bg-white hover:bg-indigo-50 text-indigo-900 border border-indigo-300 text-xs font-bold">
+                  📋 Salin Link Lacak
+                </button>
+              </div>
             </div>
 
             <details class="text-xs text-slate-700">
@@ -532,8 +560,11 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
         <h2 class="font-extrabold text-slate-800 text-lg">Rekap &amp; Penagihan Setoran Supir</h2>
         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Nominal Wajib Setor ke Bos per ritase = <b>Harga Jual &minus; Biaya Isi Air &minus; Bagi Hasil Supir</b>.
+          Dihitung dari ritase <b>Selesai</b>. Sisa Bersih Setoran ke Bos = <b>Uang Tunai di Supir &minus; Bagi Hasil Supir</b>.
+          Bagi hasil supir langsung cair hari itu juga dari semua ritase (Tunai, Transfer, maupun Tempo).
         </p>
+        <!-- Ringkasan Total Harian Semua Supir -->
+        <div id="adminSetoranSummary" class="mt-4"></div>
         <div id="adminSetoranCards" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4"></div>
       </div>
 
@@ -548,6 +579,7 @@
                 <th class="px-4 py-3">ID &amp; Pelanggan</th>
                 <th class="px-4 py-3">Supir &amp; Mobil</th>
                 <th class="px-4 py-3 text-right">Harga Jual</th>
+                <th class="px-4 py-3 text-center">Pembayaran</th>
                 <th class="px-4 py-3 text-right">Isi Air &amp; Supir</th>
                 <th class="px-4 py-3 text-right">Wajib Setor Bos</th>
                 <th class="px-4 py-3 text-center">Status Setoran</th>
@@ -556,6 +588,18 @@
             <tbody id="adminSetoranTableBody" class="divide-y divide-slate-200"></tbody>
           </table>
         </div>
+      </div>
+
+      <!-- DAFTAR PIUTANG / TEMPO (SEMUA ORDER BELUM LUNAS) -->
+      <div class="bg-white rounded-2xl shadow-sm border-2 border-violet-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-violet-200 bg-violet-50/60 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-violet-950 text-base">🗓️ Daftar Piutang / Tempo</h3>
+            <p class="text-xs text-violet-900/70">Semua order berstatus <b>Belum Lunas</b> (lintas tanggal). Klik "Tandai Lunas" saat pelanggan sudah membayar.</p>
+          </div>
+          <span id="adminPiutangTotal" class="px-3 py-1 rounded-full bg-violet-600 text-white font-extrabold text-xs">Rp 0</span>
+        </div>
+        <div id="adminPiutangList" class="divide-y divide-slate-200"></div>
       </div>
     </div>
 
@@ -869,7 +913,7 @@
     <section class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-7 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
-          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">1. Uang Wajib Disetor Tiap Supir</h3>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">1. Uang Setoran &amp; Bagi Hasil Tiap Supir</h3>
           <p id="bosDateSubtitle1" class="text-base text-slate-600">Setoran bersih hak Bos per supir pada tanggal terpilih</p>
         </div>
         <div class="flex items-center gap-2">
@@ -877,7 +921,20 @@
           <input type="date" id="bosQuickDate" onchange="onBosQuickDateChange()" class="border-2 border-slate-300 rounded-xl px-3.5 py-2 text-base font-extrabold text-slate-900" />
         </div>
       </div>
+      <div id="bosSetoranSummary"></div>
       <div id="bosSetoranSupirCards" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- BAGIAN BOS: DAFTAR PIUTANG / TEMPO (READ-ONLY) -->
+    <section class="bg-white rounded-3xl shadow-sm border-2 border-violet-200 p-6 sm:p-7 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-violet-200 pb-4">
+        <div>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-violet-950">🗓️ Daftar Piutang / Tempo</h3>
+          <p class="text-base text-slate-600">Pelanggan yang belum melunasi pembayaran (semua tanggal)</p>
+        </div>
+        <span id="bosPiutangTotal" class="px-4 py-1.5 rounded-full bg-violet-600 text-white font-extrabold text-base">Rp 0</span>
+      </div>
+      <div id="bosPiutangList" class="space-y-3"></div>
     </section>
 
     <!-- BAGIAN 2 BOS: PANTAUAN STATUS ORDER HARIAN -->
@@ -999,6 +1056,7 @@
         </div>
         <p class="text-sm sm:text-base font-semibold text-emerald-50 pt-1">Bagi Hasil Anda Untuk Ritase Ini:</p>
         <p id="supirRewardNominal" class="text-4xl sm:text-5xl font-extrabold tracking-tight py-1">Rp 0</p>
+        <p id="supirRewardMetode" class="hidden text-xs sm:text-sm font-extrabold bg-white/15 rounded-xl px-3 py-2"></p>
         <p class="text-xs text-emerald-100">Terima kasih! Data jam selesai &amp; foto bukti telah tercatat otomatis.</p>
       </div>
 
@@ -1104,6 +1162,94 @@
     </div>
   </main>
 
+  <!-- ========================================================================
+       4. HALAMAN LACAK PESANAN PELANGGAN (?track=ORD-XXX) - PUBLIK, TANPA PIN
+       Tanpa bar navigasi, tanpa layar PIN, tanpa nomor/tombol chat supir.
+       ======================================================================== -->
+  <main id="viewTrack" class="hidden flex-1 max-w-lg w-full mx-auto px-3 sm:px-4 py-5 space-y-4">
+    <!-- Header Brand -->
+    <div class="bg-gradient-to-br from-sky-900 to-sky-700 text-white rounded-3xl px-5 py-5 shadow-lg flex items-center gap-4">
+      <img src="./logo.png" alt="Way Betung Bumindo" class="w-14 h-14 rounded-2xl bg-white p-1 object-contain shadow shrink-0" />
+      <div class="min-w-0">
+        <h1 class="font-extrabold text-lg sm:text-xl leading-tight">Way Betung Bumindo</h1>
+        <p class="text-xs sm:text-sm text-sky-100">Lacak Pengantaran Air Bersih Anda</p>
+      </div>
+    </div>
+
+    <!-- Status Memuat -->
+    <div id="trackLoadingBox" class="bg-white rounded-3xl shadow-sm border border-slate-200 p-8 text-center space-y-3">
+      <div class="w-9 h-9 mx-auto border-4 border-sky-700 border-t-transparent rounded-full animate-spin"></div>
+      <p class="text-sm font-bold text-slate-600">Memuat status pesanan Anda...</p>
+    </div>
+
+    <!-- Pesanan Tidak Ditemukan -->
+    <div id="trackNotFoundBox" class="hidden bg-white rounded-3xl shadow-sm border border-slate-200 p-8 text-center space-y-3">
+      <div class="text-5xl">🔍</div>
+      <h2 class="text-lg sm:text-xl font-extrabold text-slate-800">Pesanan tidak ditemukan</h2>
+      <p id="trackNotFoundMsg" class="text-sm text-slate-500 leading-relaxed">
+        Mohon maaf, kami tidak dapat menemukan pesanan dengan kode tersebut. Silakan periksa kembali link yang Anda terima atau hubungi admin Way Betung Bumindo.
+      </p>
+      <button type="button" onclick="refreshTrackingStatus()" class="mt-2 px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-sm font-extrabold shadow">
+        ↻ Coba Lagi
+      </button>
+    </div>
+
+    <!-- Konten Lacak Pesanan -->
+    <div id="trackContentBox" class="hidden space-y-4">
+      <!-- Ringkasan Status Saat Ini -->
+      <div id="trackStatusHero" class="rounded-3xl p-5 shadow-md text-center space-y-1.5 bg-sky-50 border-2 border-sky-200">
+        <div id="trackStatusIcon" class="text-4xl">📦</div>
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Status Pesanan Saat Ini</p>
+        <h2 id="trackStatusTitle" class="text-xl sm:text-2xl font-extrabold text-slate-900">-</h2>
+        <p id="trackStatusDesc" class="text-sm text-slate-600">-</p>
+      </div>
+
+      <!-- Detail Ringkas Pesanan -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-extrabold text-slate-800 text-sm sm:text-base">Detail Pesanan</h3>
+          <span id="trackOrderId" class="font-mono text-[11px] font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg truncate">ORD-</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div class="col-span-2">
+            <span class="block text-[11px] font-bold uppercase text-slate-400">Nama Pelanggan</span>
+            <span id="trackPelanggan" class="font-extrabold text-slate-900 break-words">-</span>
+          </div>
+          <div>
+            <span class="block text-[11px] font-bold uppercase text-slate-400">Kapasitas</span>
+            <span id="trackKapasitas" class="font-extrabold text-sky-800">-</span>
+          </div>
+          <div>
+            <span class="block text-[11px] font-bold uppercase text-slate-400">Tanggal</span>
+            <span id="trackTanggal" class="font-bold text-slate-800">-</span>
+          </div>
+          <div class="min-w-0">
+            <span class="block text-[11px] font-bold uppercase text-slate-400">Mobil</span>
+            <span id="trackArmada" class="font-bold text-slate-800 break-words">-</span>
+          </div>
+          <div class="min-w-0">
+            <span class="block text-[11px] font-bold uppercase text-slate-400">Nama Supir</span>
+            <span id="trackSupir" class="font-bold text-slate-800 break-words">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Timeline 4 Tahap Status Real-Time -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-extrabold text-slate-800 text-sm sm:text-base">Perjalanan Pengantaran</h3>
+          <span id="trackLastUpdated" class="text-[11px] text-slate-400 font-semibold"></span>
+        </div>
+        <ol id="trackTimeline" class="relative space-y-0"></ol>
+      </div>
+
+      <button type="button" onclick="refreshTrackingStatus()" class="w-full py-3.5 px-5 rounded-2xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-base shadow-md transition">
+        ↻ Refresh Status
+      </button>
+      <p class="text-[11px] text-center text-slate-400">Status diperbarui otomatis setiap 1 menit selama pengantaran berlangsung.</p>
+    </div>
+  </main>
+
   <footer class="py-5 text-center text-xs text-slate-400">
     Way Betung Bumindo &bull; Sistem Manajemen Pengantaran Air Bersih
   </footer>
@@ -1145,7 +1291,12 @@
       lastCreatedOrder: null,
       lastWaMessageText: '',
       currentSupirOrder: null,
+      supirMetodeBayar: '',
       pendingCompressedPhoto: '',
+      trackMode: false,
+      trackOrderId: '',
+      trackTimer: null,
+      lastTrackingLink: '',
       reportPeriodAdmin: 'bulanan',
       reportPeriodBos: 'bulanan',
       map: null,
@@ -1203,6 +1354,8 @@
     }
 
     function showPinLockScreen(options) {
+      // Halaman Lacak Pesanan Pelanggan (?track=...) TIDAK PERNAH diarahkan ke layar PIN
+      if (APP_STATE.trackMode) return;
       options = options || {};
       document.getElementById('topRoleBar').classList.add('hidden');
       document.getElementById('viewAdmin').classList.add('hidden');
@@ -1487,7 +1640,7 @@
         if (p === '112233') return { success: true, role: 'bos', authToken: 'mock-token-bos' };
         return { success: false, authError: true, message: 'PIN salah (Demo: Admin 123456 / Bos 112233).' };
       }
-      var publicActions = ['ping', 'verifyPin', 'getOrderForSupir', 'updateOrderStatus'];
+      var publicActions = ['ping', 'verifyPin', 'getOrderForSupir', 'updateOrderStatus', 'getTrackingOrder'];
       if (publicActions.indexOf(action) === -1) {
         if (data.authToken !== 'mock-token-admin' && data.authToken !== 'mock-token-bos') {
           return { success: false, authError: true, message: 'PIN diperlukan.' };
@@ -1566,10 +1719,31 @@
           Biaya_Isi_Air: Number(data.Biaya_Isi_Air || 0),
           Bagi_Hasil_Supir: Number(data.Bagi_Hasil_Supir || 0),
           Bagian_Bos: Number(data.Harga_Jual || 0) - Number(data.Biaya_Isi_Air || 0) - Number(data.Bagi_Hasil_Supir || 0),
-          Status_Setoran: 'Belum Setor'
+          Status_Setoran: 'Belum Setor',
+          Metode_Bayar: normalizeMetodeBayarClient(data.Metode_Bayar),
+          Status_Lunas: statusLunasFromMetode(data.Metode_Bayar)
         };
         db.orders.push(created);
         return { success: true, order: created };
+      }
+      if (action === 'getTrackingOrder') {
+        var tid = String(data.orderId || '').trim().toLowerCase();
+        var tFound = tid ? db.orders.find(function(x) { return x.ID_Order.toLowerCase() === tid; }) : null;
+        if (!tFound) return { success: false, notFound: true, invalidOrderId: true, message: 'Pesanan tidak ditemukan.' };
+        return {
+          success: true,
+          order: {
+            ID_Order: tFound.ID_Order, Tanggal: tFound.Tanggal, Pelanggan: tFound.Pelanggan,
+            Kapasitas: tFound.Kapasitas, Armada: tFound.Armada, Supir: tFound.Supir, Status: tFound.Status,
+            Jam_Mulai: tFound.Jam_Mulai, Jam_Isi: tFound.Jam_Isi, Jam_Antar: tFound.Jam_Antar, Jam_Selesai: tFound.Jam_Selesai
+          }
+        };
+      }
+      if (action === 'markOrderLunas') {
+        var lOrd = db.orders.find(function(x) { return x.ID_Order === data.orderId; });
+        if (!lOrd) return { success: false, message: 'Order tidak ditemukan.' };
+        lOrd.Status_Lunas = data.statusLunas === 'Belum Lunas' ? 'Belum Lunas' : 'Lunas';
+        return { success: true, orderId: lOrd.ID_Order, statusLunas: lOrd.Status_Lunas };
       }
       if (action === 'getOrderForSupir') {
         var oid = String(data.orderId || '').trim().toLowerCase();
@@ -1591,7 +1765,13 @@
           if (data.nextStatus === 'Menuju Pengisian') ord.Jam_Mulai = now;
           if (data.nextStatus === 'Sedang Mengisi') ord.Jam_Isi = now;
           if (data.nextStatus === 'Menuju Konsumen') ord.Jam_Antar = now;
-          if (data.nextStatus === 'Selesai') ord.Jam_Selesai = now;
+          if (data.nextStatus === 'Selesai') {
+            ord.Jam_Selesai = now;
+            if (data.metodeBayar) {
+              ord.Metode_Bayar = normalizeMetodeBayarClient(data.metodeBayar);
+              ord.Status_Lunas = statusLunasFromMetode(ord.Metode_Bayar);
+            }
+          }
         }
         if (data.fotoDataUrl) ord.Foto_Bukti = data.fotoDataUrl;
         return runLocalMock_('getOrderForSupir', { orderId: data.orderId });
@@ -1686,6 +1866,18 @@
         });
 
         var supTetap = db.supir.filter(function(s) { return s.Tipe === 'Tetap'; });
+        Object.keys(mapSet).forEach(function(k) {
+          var bayarSup = hitungRingkasanPembayaranClient_(ordDay.filter(function(o) { return o.Supir === k; }));
+          Object.keys(bayarSup).forEach(function(key) { mapSet[k][key] = bayarSup[key]; });
+        });
+        var piutangMock = db.orders.filter(function(o) { return o.Status_Lunas === 'Belum Lunas'; }).map(function(o) {
+          var plgM = db.pelanggan.find(function(p) { return p.Nama === o.Pelanggan; }) || {};
+          return {
+            ID_Order: o.ID_Order, Tanggal: o.Tanggal, Pelanggan: o.Pelanggan, No_WA_Pelanggan: o.No_WA_Pelanggan || plgM.No_WA || '',
+            Kapasitas: o.Kapasitas, Armada: o.Armada, Supir: o.Supir, Status: o.Status, Harga_Jual: o.Harga_Jual,
+            Metode_Bayar: o.Metode_Bayar, Status_Lunas: o.Status_Lunas
+          };
+        });
         var rekapAbs = supTetap.map(function(st) {
           var det = absMon.filter(function(a) { return a.Nama_Supir === st.Nama_Supir; });
           return { ID_Supir: st.ID_Supir, Nama_Supir: st.Nama_Supir, No_WA: st.No_WA, Jumlah_Tidak_Masuk: det.length, Detail: det };
@@ -1708,6 +1900,9 @@
           absensiHarian: absMon.slice().reverse(),
           absensiBulanan: absMon.slice().reverse(),
           setoranPerSupir: Object.keys(mapSet).map(function(k) { return mapSet[k]; }),
+          ringkasanPembayaranHarian: hitungRingkasanPembayaranClient_(ordDay),
+          daftarPiutang: piutangMock,
+          totalPiutang: piutangMock.reduce(function(a, p) { return a + p.Harga_Jual; }, 0),
           rekapHarian: calc(ordDay, expDay),
           rekapBulanan: calc(ordMon, expMon),
           rekapTahunan: { Tahun: fYear, Total: calc(ordYr, expYr), Per_Bulan: perBulan, Rekap_Tidak_Masuk_Tahunan: rekapAbsYr },
@@ -1723,6 +1918,129 @@
 
     function getFrontendBaseUrl() {
       return window.location.origin + window.location.pathname;
+    }
+
+    /* ========================================================================
+     * HELPER METODE PEMBAYARAN (TUNAI / TRANSFER / TEMPO) & LINK LACAK PESANAN
+     * ======================================================================== */
+
+    function normalizeMetodeBayarClient(val) {
+      var s = String(val || '').trim().toLowerCase();
+      if (s === 'transfer') return 'Transfer';
+      if (s === 'tempo') return 'Tempo';
+      return 'Tunai';
+    }
+
+    function statusLunasFromMetode(metode) {
+      return normalizeMetodeBayarClient(metode) === 'Tempo' ? 'Belum Lunas' : 'Lunas';
+    }
+
+    function getOrderMetode(o) {
+      return normalizeMetodeBayarClient(o && o.Metode_Bayar);
+    }
+
+    function getOrderStatusLunas(o) {
+      var s = String((o && o.Status_Lunas) || '').trim();
+      if (s === 'Lunas' || s === 'Belum Lunas') return s;
+      return statusLunasFromMetode(o && o.Metode_Bayar);
+    }
+
+    /**
+     * Mirror dari hitungRingkasanPembayaran_() di Code.gs (dipakai mock lokal & fallback
+     * bila backend lama belum mengirim field pembayaran). Hanya ritase "Selesai" yang dihitung.
+     */
+    function hitungRingkasanPembayaranClient_(orders) {
+      var r = {
+        Ritase_Selesai: 0, Ritase_Belum_Setor: 0,
+        Jumlah_Tunai: 0, Jumlah_Transfer: 0, Jumlah_Tempo: 0,
+        Total_Tunai: 0, Uang_Tunai_Di_Supir: 0, Total_Transfer: 0, Total_Tempo: 0,
+        Total_Bagi_Hasil_Supir: 0, Bagi_Hasil_Belum_Diperhitungkan: 0,
+        Sisa_Bersih_Setoran: 0, Bos_Bayar_Selisih: 0
+      };
+      (orders || []).forEach(function(o) {
+        if (o.Status !== 'Selesai') return;
+        var metode = getOrderMetode(o);
+        var belumSetor = o.Status_Setoran !== 'Sudah Setor';
+        var harga = Number(o.Harga_Jual) || 0;
+        var bagi = Number(o.Bagi_Hasil_Supir) || 0;
+        r.Ritase_Selesai++;
+        r.Total_Bagi_Hasil_Supir += bagi;
+        if (belumSetor) { r.Ritase_Belum_Setor++; r.Bagi_Hasil_Belum_Diperhitungkan += bagi; }
+        if (metode === 'Transfer') { r.Jumlah_Transfer++; r.Total_Transfer += harga; }
+        else if (metode === 'Tempo') { r.Jumlah_Tempo++; r.Total_Tempo += harga; }
+        else { r.Jumlah_Tunai++; r.Total_Tunai += harga; if (belumSetor) r.Uang_Tunai_Di_Supir += harga; }
+      });
+      r.Sisa_Bersih_Setoran = r.Uang_Tunai_Di_Supir - r.Bagi_Hasil_Belum_Diperhitungkan;
+      r.Bos_Bayar_Selisih = r.Sisa_Bersih_Setoran < 0 ? Math.abs(r.Sisa_Bersih_Setoran) : 0;
+      return r;
+    }
+
+    /** Ringkasan pembayaran per supir (pakai data backend bila ada, jika tidak hitung di browser). */
+    function getSupirBayar_(s, ordersHarian) {
+      if (s && typeof s.Uang_Tunai_Di_Supir === 'number') return s;
+      var list = (ordersHarian || []).filter(function(o) { return (o.Supir || 'Tanpa Nama') === s.Supir; });
+      return Object.assign({}, s, hitungRingkasanPembayaranClient_(list));
+    }
+
+    function getRingkasanHarian_(d) {
+      if (d && d.ringkasanPembayaranHarian) return d.ringkasanPembayaranHarian;
+      return hitungRingkasanPembayaranClient_((d && d.ordersHarian) || []);
+    }
+
+    function getMetodeBadgeHtml(o, large) {
+      var metode = getOrderMetode(o);
+      var lunas = getOrderStatusLunas(o);
+      var size = large ? 'text-sm px-3 py-1' : 'text-[11px] px-2 py-0.5';
+      var metodeCls = {
+        'Tunai': 'bg-lime-50 text-lime-800 border-lime-300',
+        'Transfer': 'bg-cyan-50 text-cyan-800 border-cyan-300',
+        'Tempo': 'bg-violet-50 text-violet-800 border-violet-300'
+      }[metode];
+      var icon = { 'Tunai': '💵', 'Transfer': '🏦', 'Tempo': '🗓️' }[metode];
+      var lunasCls = lunas === 'Lunas'
+        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        : 'bg-rose-50 text-rose-700 border-rose-300';
+      return '<span class="inline-block font-extrabold border rounded-md ' + size + ' ' + metodeCls + '">' + icon + ' ' + metode + '</span>' +
+        ' <span class="inline-block font-extrabold border rounded-md ' + size + ' ' + lunasCls + '">' + escapeHtml(lunas) + '</span>';
+    }
+
+    /** Link lacak publik untuk pelanggan: origin + pathname + "?track=" + ID_Order */
+    function buildTrackingLink(orderId) {
+      return window.location.origin + window.location.pathname + '?track=' + encodeURIComponent(orderId);
+    }
+
+    function buildTrackingWaUrl(order) {
+      var link = buildTrackingLink(order.ID_Order);
+      var text = [
+        'Halo ' + (order.Pelanggan || 'Bapak/Ibu') + ',',
+        'Terima kasih telah memesan air bersih di *Way Betung Bumindo*.',
+        '',
+        'Pesanan Anda (' + order.ID_Order + ' - ' + (order.Kapasitas || '') + ') sedang kami proses.',
+        'Pantau status pengantaran secara real-time melalui link berikut:',
+        link
+      ].join('\n');
+      var waNum = formatWaForLink(order.No_WA_Pelanggan || '');
+      return (waNum ? ('https://wa.me/' + waNum) : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
+    }
+
+    function copyTextWithFallback_(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(function() { showToast(successMsg, 'success'); })
+          .catch(function() { prompt('Salin link berikut:', text); });
+      } else {
+        prompt('Salin link berikut:', text);
+      }
+    }
+
+    function copyTrackingLink(orderId) {
+      if (!orderId) return;
+      copyTextWithFallback_(buildTrackingLink(orderId), 'Link lacak ' + orderId + ' disalin. Silakan teruskan ke pelanggan.');
+    }
+
+    function copyLastTrackingLink() {
+      if (!APP_STATE.lastCreatedOrder) return;
+      copyTrackingLink(APP_STATE.lastCreatedOrder.ID_Order);
     }
 
     function formatRp(num) {
@@ -1914,6 +2232,12 @@
       var hasOrderParam = urlParams.has('orderId');
       var paramOrderId = (urlParams.get('orderId') || '').trim();
       var paramRole = (urlParams.get('role') || '').trim().toLowerCase();
+
+      // 0. Halaman Lacak Pesanan Pelanggan (?track=ORD-XXX) -> publik, tanpa PIN & tanpa navigasi
+      if (urlParams.has('track')) {
+        openTrackingPage((urlParams.get('track') || '').trim());
+        return;
+      }
 
       // 1. Jika URL mengandung ?orderId=...
       if (hasOrderParam) {
@@ -2168,7 +2492,10 @@
       document.getElementById('admStatOmzet').textContent = formatRp(rh.Omzet);
 
       var totalBelumSetor = 0;
-      d.setoranPerSupir.forEach(function(s) { totalBelumSetor += s.Belum_Setor; });
+      d.setoranPerSupir.forEach(function(s) {
+        var b = getSupirBayar_(s, d.ordersHarian);
+        if (b.Sisa_Bersih_Setoran > 0) totalBelumSetor += b.Sisa_Bersih_Setoran;
+      });
       document.getElementById('admStatBelumSetor').textContent = formatRp(totalBelumSetor);
       document.getElementById('admStatPengeluaran').textContent = formatRp(rh.Total_Pengeluaran);
 
@@ -2606,6 +2933,22 @@
       return { text: text, waUrl: waUrl, statusLink: statusLink };
     }
 
+    function onMetodeBayarChange() {
+      var metode = normalizeMetodeBayarClient(document.getElementById('ordMetodeBayar').value);
+      var lunas = statusLunasFromMetode(metode);
+      var badge = document.getElementById('ordStatusLunasBadge');
+      var hint = document.getElementById('ordMetodeBayarHint');
+      badge.textContent = lunas;
+      badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full border ' +
+        (lunas === 'Lunas' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-rose-50 text-rose-700 border-rose-300');
+      var hints = {
+        'Tunai': 'Status pembayaran otomatis: <b>Lunas</b>. Uang tunai dipegang supir dan masuk hitungan setoran.',
+        'Transfer': 'Status pembayaran otomatis: <b>Lunas</b>. Pelanggan transfer langsung ke rekening Bos (tidak lewat supir).',
+        'Tempo': 'Status pembayaran otomatis: <b>Belum Lunas</b>. Order masuk Daftar Piutang / Tempo sampai ditandai lunas.'
+      };
+      hint.innerHTML = hints[metode];
+    }
+
     function handleCreateOrder(e) {
       e.preventDefault();
       var valSupir = document.getElementById('ordSelectSupir').value;
@@ -2632,7 +2975,8 @@
         Sumber_Air: document.getElementById('ordSumberAir').value,
         Harga_Jual: Number(document.getElementById('ordHargaJual').value || 0),
         Biaya_Isi_Air: Number(document.getElementById('ordBiayaIsi').value || 0),
-        Bagi_Hasil_Supir: Number(document.getElementById('ordBagiHasil').value || 0)
+        Bagi_Hasil_Supir: Number(document.getElementById('ordBagiHasil').value || 0),
+        Metode_Bayar: normalizeMetodeBayarClient(document.getElementById('ordMetodeBayar').value)
       };
 
       showLoading('Menyimpan order pengantaran...');
@@ -2650,6 +2994,16 @@
             document.getElementById('btnSendWaDirect').href = waObj.waUrl;
             document.getElementById('waMessagePreview').textContent = waObj.text;
             document.getElementById('waSuccessCard').classList.remove('hidden');
+
+            // Link Lacak Pesanan untuk Pelanggan
+            if (!ord.No_WA_Pelanggan) ord.No_WA_Pelanggan = payload.No_WA_Pelanggan || '';
+            APP_STATE.lastTrackingLink = buildTrackingLink(ord.ID_Order);
+            document.getElementById('btnSendTrackWa').href = buildTrackingWaUrl(ord);
+            document.getElementById('trackLinkPreview').value = APP_STATE.lastTrackingLink;
+
+            // Kembalikan pilihan pembayaran ke default (Tunai) untuk order berikutnya
+            document.getElementById('ordMetodeBayar').value = 'Tunai';
+            onMetodeBayarChange();
 
             showToast('Order ' + ord.ID_Order + ' berhasil disimpan!', 'success');
             toggleNewCustomerMode(false);
@@ -2735,6 +3089,7 @@
                 '<span class="font-mono text-xs font-bold text-slate-500">' + escapeHtml(o.ID_Order) + '</span>' +
                 getStatusBadgeHtml(o.Status) +
                 setorBadge +
+                getMetodeBadgeHtml(o, false) +
               '</div>' +
               '<h3 class="font-extrabold text-slate-900 text-base mt-1 break-words">' + escapeHtml(o.Pelanggan) + ' <span class="text-sky-700">(' + escapeHtml(o.Kapasitas) + ')</span></h3>' +
               '<p class="text-xs text-slate-600 mt-0.5">🚚 <b>' + escapeHtml(o.Armada) + '</b> • Supir: <b>' + escapeHtml(o.Supir) + '</b> • Sumber: ' + escapeHtml(o.Sumber_Air) + '</p>' +
@@ -2751,6 +3106,10 @@
             '<button type="button" onclick="openOrderInSupirView(\'' + escapeHtml(o.ID_Order) + '\')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🔗 Simulasi Supir</button>' +
             fotoBtn +
           '</div>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<a href="' + escapeHtml(buildTrackingWaUrl(o)) + '" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">📍 Kirim Link Lacak ke Pelanggan</a>' +
+            '<button type="button" onclick="copyTrackingLink(\'' + escapeHtml(o.ID_Order) + '\')" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold">📋 Salin Link Lacak</button>' +
+          '</div>' +
         '</div>';
       });
       container.innerHTML = html;
@@ -2764,20 +3123,81 @@
       }
     }
 
+    /**
+     * Kotak ringkasan uang harian (Tunai di Supir, Transfer ke Bos, Bagi Hasil, Sisa Bersih Setoran).
+     * Dipakai di panel Setoran Admin (isLarge=false) dan Mode Bos (isLarge=true).
+     */
+    function buildPaymentSummaryHtml_(r, isLarge, titleText) {
+      var sisa = r.Sisa_Bersih_Setoran || 0;
+      var minus = sisa < 0;
+      var lbl = isLarge ? 'text-sm sm:text-base' : 'text-[11px]';
+      var val = isLarge ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg';
+      var sub = isLarge ? 'text-sm' : 'text-[11px]';
+      var pad = isLarge ? 'p-4' : 'p-3';
+
+      var settledBagi = (r.Total_Bagi_Hasil_Supir || 0) - (r.Bagi_Hasil_Belum_Diperhitungkan || 0);
+
+      var html = '<div class="rounded-2xl border-2 border-sky-200 bg-sky-50/50 ' + (isLarge ? 'p-5' : 'p-4') + ' space-y-3">' +
+        (titleText ? '<p class="font-extrabold text-sky-950 ' + (isLarge ? 'text-lg' : 'text-sm') + '">' + escapeHtml(titleText) + '</p>' : '') +
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">' +
+          '<div class="bg-white rounded-xl border border-lime-200 ' + pad + '">' +
+            '<span class="block font-bold text-slate-500 ' + lbl + '">💵 Uang Tunai di Supir</span>' +
+            '<b class="block text-lime-800 ' + val + '">' + formatRp(r.Uang_Tunai_Di_Supir) + '</b>' +
+            '<span class="block text-slate-400 ' + sub + '">' + (r.Jumlah_Tunai || 0) + ' rit Tunai (belum disetor)</span>' +
+          '</div>' +
+          '<div class="bg-white rounded-xl border border-cyan-200 ' + pad + '">' +
+            '<span class="block font-bold text-slate-500 ' + lbl + '">🏦 Total Transfer ke Bos</span>' +
+            '<b class="block text-cyan-800 ' + val + '">' + formatRp(r.Total_Transfer) + '</b>' +
+            '<span class="block text-slate-400 ' + sub + '">' + (r.Jumlah_Transfer || 0) + ' rit Transfer</span>' +
+          '</div>' +
+          '<div class="bg-white rounded-xl border border-amber-200 ' + pad + '">' +
+            '<span class="block font-bold text-slate-500 ' + lbl + '">👷 Total Bagi Hasil Supir</span>' +
+            '<b class="block text-amber-700 ' + val + '">' + formatRp(r.Total_Bagi_Hasil_Supir) + '</b>' +
+            '<span class="block text-slate-400 ' + sub + '">' + (r.Ritase_Selesai || 0) + ' rit selesai (cair hari ini)</span>' +
+          '</div>' +
+          '<div class="rounded-xl border-2 ' + (minus ? 'border-rose-300 bg-rose-50' : 'border-emerald-300 bg-emerald-50') + ' ' + pad + '">' +
+            '<span class="block font-extrabold text-slate-700 ' + lbl + '">✅ Sisa Bersih Setoran ke Bos</span>' +
+            '<b class="block ' + (minus ? 'text-rose-700' : 'text-emerald-700') + ' ' + val + '">' + formatRp(sisa) + '</b>' +
+            '<span class="block text-slate-500 ' + sub + '">Tunai di Supir &minus; Bagi Hasil</span>' +
+          '</div>' +
+        '</div>';
+
+      if (minus) {
+        html += '<div class="rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold ' + (isLarge ? 'text-base p-3.5' : 'text-xs p-3') + '">' +
+          '⚠️ Uang tunai di supir lebih kecil dari bagi hasil. <b>Bos yang membayar selisih bagi hasil ke supir sebesar ' + formatRp(r.Bos_Bayar_Selisih) + '.</b>' +
+        '</div>';
+      }
+      if (settledBagi > 0) {
+        html += '<p class="text-slate-500 ' + sub + '">Catatan: bagi hasil ' + formatRp(settledBagi) + ' dari ritase yang sudah disetor tidak dihitung lagi di Sisa Bersih.</p>';
+      }
+      if ((r.Total_Tempo || 0) > 0) {
+        html += '<p class="text-violet-800 font-semibold ' + sub + '">🗓️ Tempo hari ini: ' + formatRp(r.Total_Tempo) + ' (' + r.Jumlah_Tempo + ' rit) &mdash; belum ada uang masuk, lihat Daftar Piutang.</p>';
+      }
+      html += '</div>';
+      return html;
+    }
+
     function renderAdminSetoran() {
       var d = APP_STATE.dashboard;
       var cardsEl = document.getElementById('adminSetoranCards');
       var tbody = document.getElementById('adminSetoranTableBody');
+      var summaryEl = document.getElementById('adminSetoranSummary');
+
+      summaryEl.innerHTML = buildPaymentSummaryHtml_(getRingkasanHarian_(d), false, 'Total Semua Supir • ' + d.filterDate);
+      renderPiutangList_('admin');
 
       if (!d.setoranPerSupir.length) {
         cardsEl.innerHTML = '<div class="col-span-2 p-6 text-center text-slate-400 text-sm font-semibold bg-slate-50 rounded-xl">Belum ada tagihan setoran supir pada tanggal ini.</div>';
-        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Kosong</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Kosong</td></tr>';
         return;
       }
 
       var cardsHtml = '';
-      d.setoranPerSupir.forEach(function(s) {
-        var lunas = s.Belum_Setor <= 0;
+      d.setoranPerSupir.forEach(function(sRaw) {
+        var s = getSupirBayar_(sRaw, d.ordersHarian);
+        var lunas = (s.Ritase_Belum_Setor || 0) === 0;
+        var sisa = s.Sisa_Bersih_Setoran || 0;
+        var minus = sisa < 0;
         cardsHtml += '<div class="rounded-2xl border-2 ' + (lunas ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-amber-50/40') + ' p-4 space-y-3">' +
           '<div class="flex items-start justify-between gap-2">' +
             '<div>' +
@@ -2789,19 +3209,22 @@
               : '<span class="px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-extrabold">BELUM SETOR</span>') +
           '</div>' +
           '<div class="grid grid-cols-3 gap-2 text-xs bg-white p-2.5 rounded-xl border border-slate-200">' +
-            '<div><span class="text-slate-400 block">Omzet Bawaan</span><b class="text-slate-800">' + formatRp(s.Total_Omzet) + '</b></div>' +
-            '<div><span class="text-slate-400 block">Biaya Isi Air</span><b class="text-rose-700">' + formatRp(s.Total_Biaya_Isi) + '</b></div>' +
-            '<div><span class="text-slate-400 block">Hak Supir</span><b class="text-amber-700">' + formatRp(s.Total_Bagi_Hasil) + '</b></div>' +
+            '<div><span class="text-slate-400 block">💵 Tunai di Supir</span><b class="text-lime-800">' + formatRp(s.Uang_Tunai_Di_Supir) + '</b></div>' +
+            '<div><span class="text-slate-400 block">🏦 Transfer ke Bos</span><b class="text-cyan-800">' + formatRp(s.Total_Transfer) + '</b></div>' +
+            '<div><span class="text-slate-400 block">👷 Bagi Hasil</span><b class="text-amber-700">' + formatRp(s.Total_Bagi_Hasil_Supir) + '</b></div>' +
           '</div>' +
-          '<div class="flex items-center justify-between pt-1">' +
-            '<div>' +
-              '<span class="text-xs text-slate-500 block">Sisa Wajib Setor ke Bos:</span>' +
-              '<span class="text-xl font-extrabold ' + (lunas ? 'text-emerald-700' : 'text-rose-700') + '">' + formatRp(s.Belum_Setor) + '</span>' +
-              '<span class="text-xs text-slate-500 block">Total Bagian Bos: ' + formatRp(s.Total_Wajib_Setor_Bos) + '</span>' +
+          ((s.Total_Tempo || 0) > 0 ? '<p class="text-[11px] font-semibold text-violet-800">🗓️ Tempo: ' + formatRp(s.Total_Tempo) + ' (' + s.Jumlah_Tempo + ' rit, belum dibayar pelanggan)</p>' : '') +
+          '<div class="flex items-center justify-between pt-1 gap-2">' +
+            '<div class="min-w-0">' +
+              '<span class="text-xs text-slate-500 block">Sisa Bersih Setoran ke Bos:</span>' +
+              '<span class="text-xl font-extrabold ' + (minus ? 'text-rose-700' : (lunas ? 'text-emerald-700' : 'text-slate-900')) + '">' + formatRp(sisa) + '</span>' +
+              (minus
+                ? '<span class="text-[11px] font-bold text-rose-700 block">Bos membayar selisih bagi hasil ' + formatRp(s.Bos_Bayar_Selisih) + ' ke supir</span>'
+                : '<span class="text-[11px] text-slate-500 block">Tunai di Supir &minus; Bagi Hasil (' + (s.Ritase_Belum_Setor || 0) + ' rit belum setor)</span>') +
             '</div>' +
             (!lunas
-              ? '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Sudah Setor\')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">✅ Terima Semua</button>'
-              : '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Belum Setor\')" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Batalkan</button>') +
+              ? '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Sudah Setor\')" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">✅ Terima Semua</button>'
+              : '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Belum Setor\')" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Batalkan</button>') +
           '</div>' +
         '</div>';
       });
@@ -2815,6 +3238,7 @@
           '<td class="px-4 py-3"><div class="font-bold text-slate-800">' + escapeHtml(o.Pelanggan) + '</div><div class="text-xs text-slate-500 font-mono">' + escapeHtml(o.ID_Order) + ' • ' + escapeHtml(o.Kapasitas) + '</div></td>' +
           '<td class="px-4 py-3"><div class="font-bold text-slate-800">' + escapeHtml(o.Supir) + '</div><div class="text-xs text-slate-500">' + escapeHtml(o.Armada) + '</div></td>' +
           '<td class="px-4 py-3 text-right font-semibold">' + formatRp(o.Harga_Jual) + '</td>' +
+          '<td class="px-4 py-3 text-center whitespace-nowrap">' + getMetodeBadgeHtml(o, false) + '</td>' +
           '<td class="px-4 py-3 text-right text-xs text-slate-600">Isi: ' + formatRp(o.Biaya_Isi_Air) + '<br/>Supir: ' + formatRp(o.Bagi_Hasil_Supir) + '</td>' +
           '<td class="px-4 py-3 text-right font-extrabold text-emerald-700">' + formatRp(o.Bagian_Bos) + '</td>' +
           '<td class="px-4 py-3 text-center">' +
@@ -2826,6 +3250,76 @@
         '</tr>';
       });
       tbody.innerHTML = rowsHtml;
+    }
+
+    /**
+     * Daftar Piutang / Tempo (semua order Belum Lunas). Tombol "Tandai Lunas" hanya di Mode Admin.
+     */
+    function renderPiutangList_(target) {
+      var d = APP_STATE.dashboard;
+      var isAdmin = target === 'admin';
+      var listEl = document.getElementById(isAdmin ? 'adminPiutangList' : 'bosPiutangList');
+      var totalEl = document.getElementById(isAdmin ? 'adminPiutangTotal' : 'bosPiutangTotal');
+      if (!listEl || !totalEl) return;
+
+      var list = (d && d.daftarPiutang)
+        ? d.daftarPiutang
+        : ((d && d.ordersHarian) || []).filter(function(o) { return getOrderStatusLunas(o) === 'Belum Lunas'; });
+      var total = list.reduce(function(sum, p) { return sum + (Number(p.Harga_Jual) || 0); }, 0);
+      totalEl.textContent = list.length + ' Order • ' + formatRp(total);
+
+      if (!list.length) {
+        listEl.innerHTML = '<div class="' + (isAdmin ? 'p-6 text-sm' : 'p-6 rounded-2xl bg-slate-50 text-lg') + ' text-center text-slate-400 font-bold">🎉 Tidak ada piutang. Semua pembayaran sudah lunas.</div>';
+        return;
+      }
+
+      var html = '';
+      list.forEach(function(p) {
+        if (isAdmin) {
+          var waNum = formatWaForLink(p.No_WA_Pelanggan || '');
+          html += '<div class="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-violet-50/40">' +
+            '<div class="min-w-0">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="font-mono text-xs font-bold text-slate-500">' + escapeHtml(p.ID_Order) + '</span>' +
+                getStatusBadgeHtml(p.Status) +
+                getMetodeBadgeHtml(p, false) +
+              '</div>' +
+              '<p class="font-extrabold text-slate-900 mt-1 break-words">' + escapeHtml(p.Pelanggan) + ' <span class="text-sky-700">(' + escapeHtml(p.Kapasitas) + ')</span></p>' +
+              '<p class="text-xs text-slate-500">Tanggal: <b>' + escapeHtml(p.Tanggal) + '</b> • Supir: ' + escapeHtml(p.Supir) + '</p>' +
+            '</div>' +
+            '<div class="flex items-center gap-2 shrink-0">' +
+              '<span class="text-base font-extrabold text-violet-800">' + formatRp(p.Harga_Jual) + '</span>' +
+              (waNum ? '<a href="https://wa.me/' + waNum + '" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">📞 WA</a>' : '') +
+              '<button type="button" onclick="markOrderLunasClick(\'' + escapeHtml(p.ID_Order) + '\')" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold shadow">✅ Tandai Lunas</button>' +
+            '</div>' +
+          '</div>';
+        } else {
+          html += '<div class="rounded-2xl border border-violet-200 bg-violet-50/40 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">' +
+            '<div class="min-w-0">' +
+              '<p class="text-lg font-extrabold text-slate-900 break-words">' + escapeHtml(p.Pelanggan) + ' <span class="text-sky-800 text-base">(' + escapeHtml(p.Kapasitas) + ')</span></p>' +
+              '<p class="text-base text-slate-600">Tanggal: <b>' + escapeHtml(p.Tanggal) + '</b> • Supir: <b>' + escapeHtml(p.Supir) + '</b></p>' +
+              '<div class="mt-1">' + getMetodeBadgeHtml(p, true) + '</div>' +
+            '</div>' +
+            '<span class="text-xl sm:text-2xl font-extrabold text-violet-800">' + formatRp(p.Harga_Jual) + '</span>' +
+          '</div>';
+        }
+      });
+      listEl.innerHTML = html;
+    }
+
+    function markOrderLunasClick(orderId) {
+      if (!confirm('Tandai order ' + orderId + ' sudah LUNAS dibayar pelanggan?')) return;
+      showLoading('Menandai order lunas...');
+      apiPost('markOrderLunas', { orderId: orderId, statusLunas: 'Lunas' })
+        .then(function() {
+          hideLoading();
+          showToast('Order ' + orderId + ' ditandai Lunas.', 'success');
+          reloadDashboardData();
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal menandai lunas: ' + err.message, 'error');
+        });
     }
 
     function toggleSingleSetoran(orderId, statusBaru) {
@@ -3533,15 +4027,22 @@
       var d = APP_STATE.dashboard;
       if (!d) return;
 
-      document.getElementById('bosDateSubtitle1').textContent = 'Tanggal: ' + d.filterDate + ' • Pantauan uang setoran masuk ke Bos';
+      document.getElementById('bosDateSubtitle1').textContent = 'Tanggal: ' + d.filterDate + ' • Uang tunai, transfer, bagi hasil & sisa bersih setoran';
+
+      document.getElementById('bosSetoranSummary').innerHTML =
+        buildPaymentSummaryHtml_(getRingkasanHarian_(d), true, 'Total Hari Ini (Semua Supir)');
+      renderPiutangList_('bos');
 
       var setoranContainer = document.getElementById('bosSetoranSupirCards');
       if (!d.setoranPerSupir.length) {
         setoranContainer.innerHTML = '<div class="col-span-2 p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-slate-500 font-bold text-lg">Belum ada pengantaran pada tanggal ' + escapeHtml(d.filterDate) + '.</div>';
       } else {
         var sHtml = '';
-        d.setoranPerSupir.forEach(function(s) {
-          var lunas = s.Belum_Setor <= 0;
+        d.setoranPerSupir.forEach(function(sRaw) {
+          var s = getSupirBayar_(sRaw, d.ordersHarian);
+          var lunas = (s.Ritase_Belum_Setor || 0) === 0;
+          var sisa = s.Sisa_Bersih_Setoran || 0;
+          var minus = sisa < 0;
           sHtml += '<div class="rounded-2xl border-2 p-6 space-y-4 ' + (lunas ? 'border-emerald-400 bg-emerald-50/50' : 'border-amber-400 bg-amber-50/50') + '">' +
             '<div class="flex items-center justify-between gap-3">' +
               '<div>' +
@@ -3549,16 +4050,21 @@
                 '<p class="text-base font-semibold text-slate-600">' + s.Jumlah_Order + ' Rit Jalan (' + s.Order_Selesai + ' Selesai)</p>' +
               '</div>' +
               '<span class="px-4 py-1.5 rounded-full text-sm font-extrabold ' + (lunas ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') + '">' +
-                (lunas ? 'SUDAH LUNAS' : 'BELUM LUNAS') +
+                (lunas ? 'SUDAH SETOR' : 'BELUM SETOR') +
               '</span>' +
             '</div>' +
             '<div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">' +
-              '<div class="flex justify-between text-base"><span class="text-slate-600">Total Wajib Setor ke Bos:</span><b class="text-slate-900">' + formatRp(s.Total_Wajib_Setor_Bos) + '</b></div>' +
-              '<div class="flex justify-between text-base"><span class="text-slate-600">Sudah Disetor:</span><b class="text-emerald-700">' + formatRp(s.Sudah_Setor) + '</b></div>' +
-              '<div class="pt-2 border-t border-slate-200 flex justify-between items-baseline">' +
-                '<span class="font-extrabold text-slate-800 text-base">Sisa Wajib Setor:</span>' +
-                '<span class="text-2xl sm:text-3xl font-extrabold ' + (lunas ? 'text-emerald-700' : 'text-rose-700') + '">' + formatRp(s.Belum_Setor) + '</span>' +
+              '<div class="flex justify-between text-base"><span class="text-slate-600">💵 Uang Tunai di Supir:</span><b class="text-lime-800">' + formatRp(s.Uang_Tunai_Di_Supir) + '</b></div>' +
+              '<div class="flex justify-between text-base"><span class="text-slate-600">🏦 Total Transfer ke Bos:</span><b class="text-cyan-800">' + formatRp(s.Total_Transfer) + '</b></div>' +
+              '<div class="flex justify-between text-base"><span class="text-slate-600">👷 Total Bagi Hasil Supir:</span><b class="text-amber-700">' + formatRp(s.Total_Bagi_Hasil_Supir) + '</b></div>' +
+              ((s.Total_Tempo || 0) > 0 ? '<div class="flex justify-between text-base"><span class="text-slate-600">🗓️ Tempo (belum dibayar):</span><b class="text-violet-800">' + formatRp(s.Total_Tempo) + '</b></div>' : '') +
+              '<div class="pt-2 border-t border-slate-200 flex justify-between items-baseline gap-2">' +
+                '<span class="font-extrabold text-slate-800 text-base">Sisa Bersih Setoran ke Bos:</span>' +
+                '<span class="text-2xl sm:text-3xl font-extrabold ' + (minus ? 'text-rose-700' : 'text-emerald-700') + '">' + formatRp(sisa) + '</span>' +
               '</div>' +
+              (minus
+                ? '<p class="text-sm sm:text-base font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">⚠️ Bos yang membayar selisih bagi hasil ke supir: ' + formatRp(s.Bos_Bayar_Selisih) + '</p>'
+                : '') +
             '</div>' +
           '</div>';
         });
@@ -3596,6 +4102,7 @@
             (jam ? '<p class="text-sm sm:text-base font-semibold text-sky-900 bg-white px-3.5 py-2 rounded-xl border border-slate-200">⏱️ ' + jam + '</p>' : '') +
             '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
               '<span class="text-base font-bold text-slate-700">Bagian Bos: <b class="text-emerald-800">' + formatRp(o.Bagian_Bos) + '</b> (' + escapeHtml(o.Status_Setoran) + ')</span>' +
+              '<span>' + getMetodeBadgeHtml(o, true) + '</span>' +
               fotoBtn +
             '</div>' +
           '</div>';
@@ -3666,6 +4173,7 @@
           }
 
           APP_STATE.currentSupirOrder = res.order;
+          APP_STATE.supirMetodeBayar = normalizeMetodeBayarClient(res.order.Metode_Bayar);
           APP_STATE.pendingCompressedPhoto = '';
           document.getElementById('supirFotoInput').value = '';
           document.getElementById('supirPhotoPreviewBox').classList.add('hidden');
@@ -3735,10 +4243,20 @@
       }
 
       var rewardBox = document.getElementById('supirRewardBox');
+      var rewardMetodeEl = document.getElementById('supirRewardMetode');
       if (o.Status === 'Selesai') {
         document.getElementById('supirRewardNominal').textContent = formatRp(o.Bagi_Hasil_Supir);
+        var metodeSelesai = getOrderMetode(o);
+        var metodeInfo = {
+          'Tunai': '💵 Pembayaran: TUNAI — uang diterima supir, disetor ke Admin/Bos.',
+          'Transfer': '🏦 Pembayaran: TRANSFER — pelanggan transfer langsung ke rekening Bos.',
+          'Tempo': '🗓️ Pembayaran: TEMPO — pelanggan bayar belakangan (Belum Lunas).'
+        };
+        rewardMetodeEl.textContent = metodeInfo[metodeSelesai];
+        rewardMetodeEl.classList.remove('hidden');
         rewardBox.classList.remove('hidden');
       } else {
+        rewardMetodeEl.classList.add('hidden');
         rewardBox.classList.add('hidden');
       }
 
@@ -3767,6 +4285,10 @@
             '<span class="font-mono text-xs font-bold bg-emerald-200/70 px-2.5 py-1 rounded-lg shrink-0">' + escapeHtml(st.jam || 'Tercatat') + '</span>' +
           '</div>';
         } else if (isNextActive) {
+          // Konfirmasi Metode Pembayaran di lapangan (muncul bersamaan dengan wajib Foto Bukti sebelum "Selesai")
+          if (st.status === 'Selesai') {
+            html += buildSupirMetodeBayarPickerHtml_();
+          }
           // Khusus tahap ke-4 ("Selesai"), tombol dikunci sampai Foto Bukti diambil
           if (st.status === 'Selesai' && !hasPhotoReady) {
             html += '<div class="space-y-2">' +
@@ -3796,6 +4318,43 @@
       });
 
       document.getElementById('supirStepsContainer').innerHTML = html;
+    }
+
+    /**
+     * Pilihan konfirmasi Metode_Bayar oleh supir sebelum menekan "4. Selesai".
+     */
+    function buildSupirMetodeBayarPickerHtml_() {
+      var current = normalizeMetodeBayarClient(APP_STATE.supirMetodeBayar || (APP_STATE.currentSupirOrder && APP_STATE.currentSupirOrder.Metode_Bayar));
+      var opts = [
+        { val: 'Tunai', icon: '💵', label: 'Tunai', desc: 'Uang diterima supir' },
+        { val: 'Transfer', icon: '🏦', label: 'Transfer', desc: 'Ke rekening Bos' },
+        { val: 'Tempo', icon: '🗓️', label: 'Tempo', desc: 'Bayar belakangan' }
+      ];
+      var html = '<div class="rounded-2xl border-2 border-violet-300 bg-violet-50/60 p-4 space-y-2.5">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<p class="font-extrabold text-violet-950 text-sm">💳 Konfirmasi Pembayaran Pelanggan</p>' +
+          '<span class="px-2 py-0.5 rounded bg-violet-200 text-violet-900 text-[10px] font-extrabold uppercase">Wajib Pilih</span>' +
+        '</div>' +
+        '<p class="text-xs text-violet-900/80">Sesuaikan dengan kondisi nyata saat air diantar:</p>' +
+        '<div class="grid grid-cols-3 gap-2">';
+      opts.forEach(function(op) {
+        var active = op.val === current;
+        html += '<button type="button" onclick="selectSupirMetodeBayar(\'' + op.val + '\')" class="py-3 px-1.5 rounded-xl border-2 text-center transition ' +
+          (active ? 'bg-violet-700 border-violet-700 text-white shadow-md' : 'bg-white border-violet-200 text-violet-900 hover:border-violet-400') + '">' +
+          '<span class="block text-xl">' + op.icon + '</span>' +
+          '<span class="block text-sm font-extrabold">' + op.label + '</span>' +
+          '<span class="block text-[10px] font-semibold ' + (active ? 'text-violet-100' : 'text-slate-500') + '">' + op.desc + '</span>' +
+        '</button>';
+      });
+      html += '</div>' +
+        (current === 'Tempo' ? '<p class="text-[11px] font-bold text-rose-700">Order akan tercatat <b>Belum Lunas</b> (masuk Daftar Piutang).</p>' : '') +
+      '</div>';
+      return html;
+    }
+
+    function selectSupirMetodeBayar(metode) {
+      APP_STATE.supirMetodeBayar = normalizeMetodeBayarClient(metode);
+      renderSupirOrderView();
     }
 
     /**
@@ -3851,11 +4410,19 @@
         return;
       }
 
+      if (nextStatus === 'Selesai') {
+        var metodeKonfirmasi = normalizeMetodeBayarClient(APP_STATE.supirMetodeBayar || ord.Metode_Bayar);
+        if (!confirm('Selesaikan pengantaran dengan pembayaran: ' + metodeKonfirmasi.toUpperCase() + '?')) return;
+      }
+
       showLoading('Mencatat status "' + nextStatus + '"...');
       apiPost('updateOrderStatus', {
         orderId: ord.ID_Order,
         nextStatus: nextStatus,
-        fotoDataUrl: APP_STATE.pendingCompressedPhoto || ''
+        fotoDataUrl: APP_STATE.pendingCompressedPhoto || '',
+        metodeBayar: (nextStatus === 'Selesai')
+          ? normalizeMetodeBayarClient(APP_STATE.supirMetodeBayar || ord.Metode_Bayar)
+          : ''
       })
         .then(function(res) {
           hideLoading();
@@ -3887,6 +4454,172 @@
       var ord = APP_STATE.currentSupirOrder;
       if (ord && ord.Foto_Bukti) {
         openPhotoModal(ord.Foto_Bukti, 'Foto Bukti • ' + ord.ID_Order);
+      }
+    }
+
+    /* ========================================================================
+     * HALAMAN LACAK PESANAN PELANGGAN (?track=ORD-XXX) - PUBLIK TANPA PIN
+     * Hanya memakai endpoint getTrackingOrder (data aman tanpa harga & no. supir)
+     * ======================================================================== */
+
+    var TRACK_STEPS = [
+      { idx: 1, status: 'Menuju Pengisian', jamKey: 'Jam_Mulai',   icon: '🚛', label: '1. Menuju Pengisian Air', desc: 'Supir sedang menuju sumber pengisian air.' },
+      { idx: 2, status: 'Sedang Mengisi',   jamKey: 'Jam_Isi',     icon: '💧', label: '2. Sedang Mengisi Air',   desc: 'Tangki sedang diisi air bersih.' },
+      { idx: 3, status: 'Menuju Konsumen',  jamKey: 'Jam_Antar',   icon: '🛣️', label: '3. Menuju Lokasi Anda',   desc: 'Air bersih sedang dalam perjalanan ke lokasi Anda.' },
+      { idx: 4, status: 'Selesai',          jamKey: 'Jam_Selesai', icon: '✅', label: '4. Pengantaran Selesai',  desc: 'Air bersih telah diantar. Terima kasih!' }
+    ];
+
+    function openTrackingPage(orderId) {
+      APP_STATE.trackMode = true;
+      APP_STATE.trackOrderId = orderId;
+      APP_STATE.role = 'track';
+      document.title = 'Lacak Pesanan • Way Betung Bumindo';
+
+      ['pinLockScreen', 'topRoleBar', 'setupPromptSection', 'viewAdmin', 'viewBos', 'viewSupir', 'unconfiguredApiBanner'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      document.getElementById('viewTrack').classList.remove('hidden');
+
+      if (!orderId) {
+        showTrackingNotFound_();
+        return;
+      }
+      loadTrackingOrder_(false);
+    }
+
+    function refreshTrackingStatus() {
+      if (!APP_STATE.trackOrderId) {
+        showTrackingNotFound_();
+        return;
+      }
+      loadTrackingOrder_(false);
+    }
+
+    function showTrackingNotFound_(customMsg) {
+      stopTrackingAutoRefresh_();
+      document.getElementById('trackLoadingBox').classList.add('hidden');
+      document.getElementById('trackContentBox').classList.add('hidden');
+      document.getElementById('trackNotFoundBox').classList.remove('hidden');
+      document.getElementById('trackNotFoundMsg').textContent = customMsg ||
+        'Mohon maaf, kami tidak dapat menemukan pesanan dengan kode tersebut. Silakan periksa kembali link yang Anda terima atau hubungi admin Way Betung Bumindo.';
+    }
+
+    function stopTrackingAutoRefresh_() {
+      if (APP_STATE.trackTimer) {
+        clearInterval(APP_STATE.trackTimer);
+        APP_STATE.trackTimer = null;
+      }
+    }
+
+    function loadTrackingOrder_(silent) {
+      var hasContent = !document.getElementById('trackContentBox').classList.contains('hidden');
+      if (!silent && !hasContent) {
+        document.getElementById('trackNotFoundBox').classList.add('hidden');
+        document.getElementById('trackLoadingBox').classList.remove('hidden');
+      }
+      if (!silent && hasContent) showLoading('Memperbarui status pesanan...');
+
+      apiGet('getTrackingOrder', { orderId: APP_STATE.trackOrderId })
+        .then(function(res) {
+          hideLoading();
+          if (!res || !res.success || !res.order) {
+            showTrackingNotFound_();
+            return;
+          }
+          renderTrackingView_(res.order);
+          if (!silent && hasContent) showToast('Status pesanan sudah diperbarui.', 'success');
+        })
+        .catch(function() {
+          hideLoading();
+          if (silent && hasContent) return; // Abaikan gangguan jaringan sesaat saat auto-refresh
+          if (hasContent) {
+            showToast('Gagal memperbarui status. Periksa koneksi internet Anda lalu coba lagi.', 'error');
+            return;
+          }
+          showTrackingNotFound_('Status pesanan belum dapat dimuat saat ini. Periksa koneksi internet Anda lalu tekan "Coba Lagi".');
+        });
+    }
+
+    function renderTrackingView_(o) {
+      document.getElementById('trackLoadingBox').classList.add('hidden');
+      document.getElementById('trackNotFoundBox').classList.add('hidden');
+      document.getElementById('trackContentBox').classList.remove('hidden');
+
+      document.getElementById('trackOrderId').textContent = o.ID_Order;
+      document.getElementById('trackPelanggan').textContent = o.Pelanggan || '-';
+      document.getElementById('trackKapasitas').textContent = o.Kapasitas || '-';
+      document.getElementById('trackTanggal').textContent = o.Tanggal || '-';
+      document.getElementById('trackArmada').textContent = o.Armada || '-';
+      document.getElementById('trackSupir').textContent = o.Supir || '-';
+
+      var sequence = ['Menunggu', 'Menuju Pengisian', 'Sedang Mengisi', 'Menuju Konsumen', 'Selesai'];
+      var currIdx = sequence.indexOf(o.Status);
+      if (currIdx === -1) currIdx = 0;
+
+      // Hero status saat ini
+      var hero = document.getElementById('trackStatusHero');
+      var heroIcon = document.getElementById('trackStatusIcon');
+      var heroTitle = document.getElementById('trackStatusTitle');
+      var heroDesc = document.getElementById('trackStatusDesc');
+      if (currIdx === 0) {
+        hero.className = 'rounded-3xl p-5 shadow-md text-center space-y-1.5 bg-slate-50 border-2 border-slate-200';
+        heroIcon.textContent = '📦';
+        heroTitle.textContent = 'Pesanan Diterima';
+        heroDesc.textContent = 'Pesanan Anda sudah tercatat dan menunggu supir berangkat.';
+      } else {
+        var stNow = TRACK_STEPS[currIdx - 1];
+        var done = currIdx === 4;
+        hero.className = 'rounded-3xl p-5 shadow-md text-center space-y-1.5 border-2 ' +
+          (done ? 'bg-emerald-50 border-emerald-300' : 'bg-sky-50 border-sky-300');
+        heroIcon.textContent = stNow.icon;
+        heroTitle.textContent = stNow.label.replace(/^\d\.\s*/, '');
+        var jamNow = o[stNow.jamKey] ? (' (pukul ' + String(o[stNow.jamKey]).slice(0, 5) + ')') : '';
+        heroDesc.textContent = stNow.desc + jamNow;
+      }
+
+      // Timeline 4 tahap
+      var html = '';
+      TRACK_STEPS.forEach(function(st, i) {
+        var isDone = currIdx >= st.idx;
+        var isCurrent = currIdx === st.idx && st.idx !== 4;
+        var isLast = i === TRACK_STEPS.length - 1;
+        var jam = o[st.jamKey] ? String(o[st.jamKey]).slice(0, 5) : '';
+
+        var dotCls = isDone
+          ? (isCurrent ? 'bg-sky-600 text-white ring-4 ring-sky-200 animate-pulse' : 'bg-emerald-500 text-white')
+          : 'bg-slate-200 text-slate-400';
+        var lineCls = (currIdx > st.idx) ? 'bg-emerald-400' : 'bg-slate-200';
+
+        html += '<li class="relative flex gap-3.5 ' + (isLast ? '' : 'pb-6') + '">' +
+          (isLast ? '' : '<span class="absolute left-[19px] top-10 bottom-0 w-0.5 ' + lineCls + '"></span>') +
+          '<span class="relative z-10 w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-lg ' + dotCls + '">' + (isDone ? st.icon : st.idx) + '</span>' +
+          '<div class="min-w-0 flex-1 pt-1">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<p class="font-extrabold text-sm sm:text-base ' + (isDone ? 'text-slate-900' : 'text-slate-400') + '">' + escapeHtml(st.label) + '</p>' +
+              (jam
+                ? '<span class="font-mono text-xs font-bold px-2 py-0.5 rounded-lg ' + (isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400') + '">' + escapeHtml(jam) + '</span>'
+                : '<span class="text-[11px] text-slate-300 font-semibold">--:--</span>') +
+            '</div>' +
+            '<p class="text-xs ' + (isDone ? 'text-slate-500' : 'text-slate-300') + '">' +
+              (isCurrent ? '<b class="text-sky-700">Sedang berlangsung • </b>' : '') + escapeHtml(st.desc) +
+            '</p>' +
+          '</div>' +
+        '</li>';
+      });
+      document.getElementById('trackTimeline').innerHTML = html;
+
+      var now = new Date();
+      document.getElementById('trackLastUpdated').textContent =
+        'Diperbarui ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+
+      // Auto-refresh tiap 60 detik selama pengantaran belum selesai
+      if (o.Status === 'Selesai') {
+        stopTrackingAutoRefresh_();
+      } else if (!APP_STATE.trackTimer) {
+        APP_STATE.trackTimer = setInterval(function() {
+          if (document.visibilityState === 'visible') loadTrackingOrder_(true);
+        }, 60000);
       }
     }
   </script>
