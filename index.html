@@ -59,6 +59,61 @@
       box-shadow: 0 4px 10px rgba(0,0,0,0.28);
       border: 2.5px solid #ffffff;
     }
+
+    /* Aturan Cetak Khusus E-Nota Resmi (Menyembunyikan seluruh navigasi & halaman aplikasi) */
+    @media print {
+      @page {
+        size: auto;
+        margin: 10mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        min-height: 0 !important;
+      }
+      body > *:not(#notaModal) {
+        display: none !important;
+      }
+      #notaModal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+      }
+      #notaModalDialog {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        border-radius: 0 !important;
+      }
+      #notaModalBody {
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+      .nota-no-print {
+        display: none !important;
+      }
+      #notaPrintArea,
+      #notaPrintArea * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #notaPrintArea {
+        box-shadow: none !important;
+        border: 1.5px solid #cbd5e1 !important;
+        margin: 0 auto !important;
+        width: 100% !important;
+        max-width: 680px !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -98,6 +153,54 @@
         <img id="photoModalImg" src="" alt="Foto Bukti" class="max-h-[65vh] w-auto rounded-lg shadow object-contain hidden" />
         <a id="photoModalExternalLink" href="#" target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-semibold text-sm">
           Buka Foto Ukuran Penuh di Tab Baru
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal E-Nota Digital Resmi Pelanggan (Mode Admin & Mode Bos) -->
+  <div id="notaModal" onclick="if(event.target===this)closeNotaModal()" class="fixed inset-0 bg-slate-900/75 z-50 hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div id="notaModalDialog" class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden my-auto flex flex-col max-h-[94vh]">
+      <!-- Header Modal (Tidak ikut tercetak) -->
+      <div class="nota-no-print px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-xl">🧾</span>
+          <h3 id="notaModalTitle" class="font-extrabold text-slate-800 text-sm sm:text-base truncate">Pratinjau E-Nota Pelanggan</h3>
+        </div>
+        <button type="button" onclick="closeNotaModal()" class="text-slate-500 hover:text-slate-900 text-2xl leading-none font-extrabold px-1">&times;</button>
+      </div>
+
+      <!-- Area Pratinjau Nota Resmi -->
+      <div id="notaModalBody" class="p-3 sm:p-6 bg-slate-100 overflow-y-auto flex-1">
+        <div id="notaPrintArea" class="bg-white rounded-2xl border border-slate-300 shadow-sm p-5 sm:p-7 text-slate-900 relative overflow-hidden">
+          <!-- Isi Nota dirender dinamis oleh renderNotaModalContent_() -->
+        </div>
+      </div>
+
+      <!-- 3 Tombol Aksi Nota (Tidak ikut tercetak) -->
+      <div class="nota-no-print px-4 sm:px-6 py-3.5 border-t border-slate-200 bg-white shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+        <button
+          type="button"
+          onclick="downloadNotaAsPng()"
+          class="flex-1 py-2.5 px-3.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 transition"
+        >
+          <span>📥</span> Download Gambar (PNG)
+        </button>
+        <button
+          type="button"
+          onclick="printNotaPdf()"
+          class="flex-1 py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 transition"
+        >
+          <span>🖨️</span> Cetak / Simpan PDF
+        </button>
+        <a
+          id="btnNotaSendWaText"
+          href="#"
+          target="_blank"
+          rel="noopener"
+          class="flex-1 py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-1.5 text-center transition"
+        >
+          <span>💬</span> Kirim Nota Teks WA
         </a>
       </div>
     </div>
@@ -1383,6 +1486,14 @@
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ];
 
+    const NOTA_INFO_USAHA = {
+      nama: 'CV Way Betung Bumindo',
+      subjudul: 'Layanan Pengantaran Air Bersih',
+      alamat: 'Pr. Nusantara Permai Blok A13 No3, Sukabumi, Bandar Lampung, Lampung. 35122',
+      wa: '0812 7220 0050',
+      logoSrc: './logo.png'
+    };
+
     const IS_API_CONFIGURED = Boolean(
       API_URL &&
       API_URL !== "TEMPEL_URL_APPS_SCRIPT_DISINI" &&
@@ -1407,6 +1518,7 @@
       manualBagiHasilEdited: false,
       activePelangganCoords: null, // { lat, lng } hasil ekstraksi Link Google Maps
       lastCreatedOrder: null,
+      activeNotaOrder: null,
       lastWaMessageText: '',
       currentSupirOrder: null,
       currentSupirRingkasan: null,
@@ -2595,6 +2707,604 @@
       modal.classList.remove('flex');
     }
 
+    /* ========================================================================
+     * E-NOTA DIGITAL PELANGGAN (PRATINJAU RESMI, PNG CANVAS, CETAK PDF & WA TEKS)
+     * WAJIB menyembunyikan data internal: Biaya_Isi_Air, Bagi_Hasil_Supir,
+     * Bagian_Bos, maupun No_WA_Supir tidak pernah ditampilkan atau dikirim.
+     * ======================================================================== */
+
+    function formatTanggalIndo_(dateStr) {
+      var s = String(dateStr || '').trim();
+      var m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return s || '-';
+      var yr = m[1];
+      var mIdx = parseInt(m[2], 10) - 1;
+      var day = parseInt(m[3], 10);
+      var bln = NAMA_BULAN_LIST[mIdx] || m[2];
+      return day + ' ' + bln + ' ' + yr;
+    }
+
+    /**
+     * Mencari data order untuk Nota dari ordersHarian / daftarPiutang / lastCreatedOrder
+     * dan melengkapi Patokan_Alamat & No_WA_Pelanggan dari master.pelanggan,
+     * lalu membuang seluruh field internal (hanya mengembalikan field aman untuk pelanggan).
+     */
+    function findSafeOrderForNota_(orderId) {
+      if (!orderId) return null;
+      var d = APP_STATE.dashboard;
+      var target = String(orderId).trim().toLowerCase();
+      var raw = null;
+
+      if (d && Array.isArray(d.ordersHarian)) {
+        raw = d.ordersHarian.find(function(o) {
+          return String(o.ID_Order || '').trim().toLowerCase() === target;
+        });
+      }
+      if (!raw && d && Array.isArray(d.daftarPiutang)) {
+        raw = d.daftarPiutang.find(function(p) {
+          return String(p.ID_Order || '').trim().toLowerCase() === target;
+        });
+      }
+      if (!raw && APP_STATE.lastCreatedOrder && String(APP_STATE.lastCreatedOrder.ID_Order || '').trim().toLowerCase() === target) {
+        raw = APP_STATE.lastCreatedOrder;
+      }
+      if (!raw) return null;
+
+      var patokan = String(raw.Patokan_Alamat || '').trim();
+      var noWaPlg = String(raw.No_WA_Pelanggan || '').trim();
+
+      if ((!patokan || !noWaPlg) && d && d.master && Array.isArray(d.master.pelanggan)) {
+        var namaLower = String(raw.Pelanggan || '').trim().toLowerCase();
+        var matchedPlg = d.master.pelanggan.find(function(pl) {
+          return String(pl.Nama || '').trim().toLowerCase() === namaLower;
+        });
+        if (matchedPlg) {
+          if (!patokan) patokan = String(matchedPlg.Patokan_Alamat || '').trim();
+          if (!noWaPlg) noWaPlg = String(matchedPlg.No_WA || '').trim();
+        }
+      }
+
+      var metode = getOrderMetode(raw);
+      var statusLunas = getOrderStatusLunas(raw);
+
+      // Whitelist ketat khusus Nota Pelanggan (tanpa Biaya_Isi_Air, Bagi_Hasil_Supir, Bagian_Bos, No_WA_Supir)
+      return {
+        ID_Order: String(raw.ID_Order || ''),
+        Tanggal: String(raw.Tanggal || ''),
+        Tanggal_Indo: formatTanggalIndo_(raw.Tanggal),
+        Pelanggan: String(raw.Pelanggan || '-'),
+        Patokan_Alamat: patokan || '-',
+        No_WA_Pelanggan: noWaPlg,
+        Kapasitas: String(raw.Kapasitas || '-'),
+        Armada: String(raw.Armada || '-'),
+        Harga_Jual: Number(raw.Harga_Jual) || 0,
+        Metode_Bayar: metode,
+        Status_Lunas: statusLunas,
+        Is_Lunas: statusLunas === 'Lunas'
+      };
+    }
+
+    function buildNotaWaUrl_(nota) {
+      var stampText = nota.Is_Lunas ? 'LUNAS ✅' : 'BELUM LUNAS / TEMPO ⏳';
+      var lines = [
+        '*NOTA RESMI PENGANTARAN AIR BERSIH*',
+        '*' + NOTA_INFO_USAHA.nama.toUpperCase() + '*',
+        NOTA_INFO_USAHA.alamat,
+        'WA: ' + NOTA_INFO_USAHA.wa,
+        '================================',
+        'No. Nota : ' + nota.ID_Order,
+        'Tanggal  : ' + nota.Tanggal_Indo,
+        'Kepada   : ' + nota.Pelanggan,
+        'Alamat   : ' + nota.Patokan_Alamat,
+        '--------------------------------',
+        '*RINCIAN PESANAN:*',
+        '• Pengantaran Air Bersih (' + nota.Kapasitas + ')',
+        '  Armada : ' + nota.Armada,
+        '  Jumlah : 1 Rit',
+        '--------------------------------',
+        '*TOTAL HARGA  : ' + formatRp(nota.Harga_Jual) + '*',
+        'Metode Bayar : ' + nota.Metode_Bayar,
+        'Status       : *' + stampText + '*',
+        '================================',
+        'Terima kasih atas kepercayaan Anda menggunakan layanan air bersih ' + NOTA_INFO_USAHA.nama + '.'
+      ];
+      var text = lines.join('\n');
+      var waNum = formatWaForLink(nota.No_WA_Pelanggan || '');
+      return (waNum ? ('https://wa.me/' + waNum) : 'https://wa.me/') + '?text=' + encodeURIComponent(text);
+    }
+
+    function openNotaModalByOrderId(orderId) {
+      var nota = findSafeOrderForNota_(orderId);
+      if (!nota) {
+        showToast('Data order untuk nota tidak ditemukan.', 'error');
+        return;
+      }
+      APP_STATE.activeNotaOrder = nota;
+      document.getElementById('notaModalTitle').textContent = 'Nota Resmi • ' + nota.ID_Order;
+      document.getElementById('notaPrintArea').innerHTML = buildNotaPreviewHtml_(nota);
+      document.getElementById('btnNotaSendWaText').href = buildNotaWaUrl_(nota);
+
+      var modal = document.getElementById('notaModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeNotaModal() {
+      var modal = document.getElementById('notaModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function buildNotaPreviewHtml_(nota) {
+      var stampText = nota.Is_Lunas ? 'LUNAS' : 'BELUM LUNAS / TEMPO';
+      var stampCls = nota.Is_Lunas
+        ? 'border-emerald-600 text-emerald-700 bg-emerald-50/90'
+        : 'border-rose-600 text-rose-700 bg-rose-50/90';
+
+      return (
+        /* Kop Nota Usaha */
+        '<div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-5 border-b-2 border-sky-900">' +
+          '<img src="' + escapeHtml(NOTA_INFO_USAHA.logoSrc) + '" alt="Logo" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-contain border border-slate-200 p-1 bg-white shrink-0" />' +
+          '<div class="min-w-0 flex-1">' +
+            '<p class="text-[11px] font-extrabold uppercase tracking-widest text-sky-700">Nota Pengantaran Resmi</p>' +
+            '<h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight mt-0.5">' + escapeHtml(NOTA_INFO_USAHA.nama) + '</h2>' +
+            '<p class="text-xs sm:text-sm text-slate-600 mt-1 leading-snug">' + escapeHtml(NOTA_INFO_USAHA.alamat) + '</p>' +
+            '<p class="text-xs sm:text-sm font-bold text-slate-700 mt-0.5">WhatsApp / Telp: ' + escapeHtml(NOTA_INFO_USAHA.wa) + '</p>' +
+          '</div>' +
+        '</div>' +
+
+        /* Baris Nomor Nota, Tanggal & Kepada Yth */
+        '<div class="grid grid-cols-1 sm:grid-cols-12 gap-4 py-4 border-b border-slate-200 text-xs sm:text-sm">' +
+          '<div class="sm:col-span-5 space-y-1.5 bg-slate-50 rounded-xl p-3.5 border border-slate-200">' +
+            '<div>' +
+              '<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">Nomor Nota</span>' +
+              '<span class="font-mono font-extrabold text-slate-900 text-sm sm:text-base">' + escapeHtml(nota.ID_Order) + '</span>' +
+            '</div>' +
+            '<div>' +
+              '<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">Tanggal</span>' +
+              '<span class="font-bold text-slate-800">' + escapeHtml(nota.Tanggal_Indo) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sm:col-span-7 bg-sky-50/50 rounded-xl p-3.5 border border-sky-100 space-y-1">' +
+            '<span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-800 block">Kepada Yth.</span>' +
+            '<p class="font-extrabold text-slate-900 text-base leading-snug break-words">' + escapeHtml(nota.Pelanggan) + '</p>' +
+            '<p class="text-xs sm:text-sm text-slate-600 leading-relaxed break-words">' + escapeHtml(nota.Patokan_Alamat) + '</p>' +
+          '</div>' +
+        '</div>' +
+
+        /* Tabel Rincian Item */
+        '<div class="py-4">' +
+          '<div class="rounded-xl border border-slate-300 overflow-hidden">' +
+            '<table class="w-full text-left text-xs sm:text-sm">' +
+              '<thead class="bg-sky-900 text-white uppercase text-[11px] font-extrabold">' +
+                '<tr>' +
+                  '<th class="px-4 py-3">Deskripsi Layanan</th>' +
+                  '<th class="px-3 py-3 text-center whitespace-nowrap">Jumlah</th>' +
+                  '<th class="px-4 py-3 text-right whitespace-nowrap">Total Harga</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody class="divide-y divide-slate-200 bg-white">' +
+                '<tr>' +
+                  '<td class="px-4 py-4">' +
+                    '<p class="font-extrabold text-slate-900 text-sm sm:text-base">Pengantaran Air Bersih (' + escapeHtml(nota.Kapasitas) + ')</p>' +
+                    '<p class="text-xs text-slate-500 mt-0.5">Armada Pengantar: <b>' + escapeHtml(nota.Armada) + '</b></p>' +
+                  '</td>' +
+                  '<td class="px-3 py-4 text-center font-extrabold text-slate-800 whitespace-nowrap">1 Rit</td>' +
+                  '<td class="px-4 py-4 text-right font-extrabold text-slate-900 text-sm sm:text-base whitespace-nowrap">' + formatRp(nota.Harga_Jual) + '</td>' +
+                '</tr>' +
+              '</tbody>' +
+              '<tfoot class="bg-slate-50 border-t-2 border-slate-300">' +
+                '<tr>' +
+                  '<td colspan="2" class="px-4 py-3.5 text-right font-extrabold text-slate-700 uppercase text-xs sm:text-sm">Total Tagihan</td>' +
+                  '<td class="px-4 py-3.5 text-right font-extrabold text-sky-900 text-lg sm:text-xl whitespace-nowrap">' + formatRp(nota.Harga_Jual) + '</td>' +
+                '</tr>' +
+              '</tfoot>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
+
+        /* Metode Pembayaran & Stempel Besar LUNAS / BELUM LUNAS */
+        '<div class="pt-2 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-dashed border-slate-300">' +
+          '<div class="space-y-1">' +
+            '<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">Metode Pembayaran</span>' +
+            '<span class="inline-block px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 font-extrabold text-slate-900 text-sm">' +
+              escapeHtml(nota.Metode_Bayar) +
+            '</span>' +
+          '</div>' +
+          '<div class="self-start sm:self-center py-1 pr-1">' +
+            '<div class="inline-block border-4 double rounded-2xl px-5 py-2 font-extrabold tracking-widest uppercase text-lg sm:text-2xl shadow-sm transform -rotate-3 ' + stampCls + '">' +
+              escapeHtml(stampText) +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        /* Catatan Kaki Nota */
+        '<div class="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-500">' +
+          '<p>Terima kasih atas kepercayaan Anda kepada <b>' + escapeHtml(NOTA_INFO_USAHA.nama) + '</b>.</p>' +
+          '<p class="font-semibold text-slate-400">E-Nota Sah &bull; ' + escapeHtml(nota.ID_Order) + '</p>' +
+        '</div>'
+      );
+    }
+
+    function printNotaPdf() {
+      if (!APP_STATE.activeNotaOrder) return;
+      window.print();
+    }
+
+    /**
+     * Helper membungkus teks panjang menjadi baris-baris sesuai lebar maksimum pada HTML5 Canvas
+     */
+    function wrapCanvasTextLines_(ctx, text, maxWidth) {
+      var raw = String(text || '-').trim() || '-';
+      var words = raw.split(/\s+/);
+      var lines = [];
+      var cur = '';
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i];
+        var test = cur ? (cur + ' ' + w) : w;
+        if (ctx.measureText(test).width > maxWidth && cur) {
+          lines.push(cur);
+          cur = w;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines.length ? lines : ['-'];
+    }
+
+    function drawRoundedRectCanvas_(ctx, x, y, w, h, r) {
+      var rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
+
+    /**
+     * Merender E-Nota menjadi gambar PNG tajam beresolusi tinggi (lebar 1080px)
+     * murni menggunakan HTML5 Canvas 2D (bekerja offline, tajam, bebas bug CSS CDN).
+     */
+    function downloadNotaAsPng() {
+      var nota = APP_STATE.activeNotaOrder;
+      if (!nota) return;
+
+      showLoading('Menyiapkan gambar PNG E-Nota...');
+      var logoImg = new Image();
+      var done = false;
+
+      function proceedWithLogo(loadedImg) {
+        if (done) return;
+        done = true;
+        try {
+          var dataUrl = renderNotaCanvasPngDataUrl_(nota, loadedImg);
+          var a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = 'Nota-' + nota.ID_Order + '.png';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          hideLoading();
+          showToast('Gambar Nota ' + nota.ID_Order + '.png berhasil diunduh!', 'success');
+        } catch (err) {
+          hideLoading();
+          showToast('Gagal membuat PNG nota: ' + err.message, 'error');
+        }
+      }
+
+      logoImg.onload = function() { proceedWithLogo(logoImg); };
+      logoImg.onerror = function() { proceedWithLogo(null); };
+      logoImg.src = NOTA_INFO_USAHA.logoSrc;
+    }
+
+    function renderNotaCanvasPngDataUrl_(nota, logoImg) {
+      var W = 1080;
+      var padX = 64;
+      var innerW = W - padX * 2;
+      var fontFamily = '"Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
+
+      // Ukur tinggi baris teks dinamis terlebih dahulu agar tinggi kanvas pas
+      var measureCanvas = document.createElement('canvas');
+      var mCtx = measureCanvas.getContext('2d');
+
+      mCtx.font = '500 21px ' + fontFamily;
+      var alamatUsahaLines = wrapCanvasTextLines_(mCtx, NOTA_INFO_USAHA.alamat, innerW - 148);
+
+      var colRightW = Math.round(innerW * 0.57) - 48;
+      mCtx.font = '800 25px ' + fontFamily;
+      var plgNameLines = wrapCanvasTextLines_(mCtx, nota.Pelanggan, colRightW);
+      mCtx.font = '500 20px ' + fontFamily;
+      var plgAddrLines = wrapCanvasTextLines_(mCtx, nota.Patokan_Alamat, colRightW);
+
+      var infoBoxH = Math.max(
+        142,
+        64 + (plgNameLines.length * 32) + (plgAddrLines.length * 27) + 20
+      );
+
+      var totalH = 72 + 150 + 32 + infoBoxH + 34 + 236 + 34 + 118 + 86;
+
+      var canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = totalH;
+      var ctx = canvas.getContext('2d');
+
+      // Latar belakang putih bersih + bingkai tipis
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, totalH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      drawRoundedRectCanvas_(ctx, 18, 18, W - 36, totalH - 36, 28);
+      ctx.stroke();
+
+      // Pita aksen atas
+      ctx.fillStyle = '#0c4a6e';
+      ctx.fillRect(18, 18, W - 36, 14);
+
+      var y = 62;
+
+      // 1. KOP NOTA (Logo + Nama Usaha + Alamat + No WA)
+      var logoSize = 116;
+      drawRoundedRectCanvas_(ctx, padX, y, logoSize, logoSize, 22);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (logoImg && logoImg.naturalWidth > 0) {
+        var ratio = Math.min((logoSize - 16) / logoImg.naturalWidth, (logoSize - 16) / logoImg.naturalHeight);
+        var dw = logoImg.naturalWidth * ratio;
+        var dh = logoImg.naturalHeight * ratio;
+        ctx.drawImage(logoImg, padX + (logoSize - dw) / 2, y + (logoSize - dh) / 2, dw, dh);
+      }
+
+      var hx = padX + logoSize + 28;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0369a1';
+      ctx.font = '800 17px ' + fontFamily;
+      ctx.fillText('NOTA PENGANTARAN RESMI', hx, y + 22);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 34px ' + fontFamily;
+      ctx.fillText(NOTA_INFO_USAHA.nama, hx, y + 60);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 21px ' + fontFamily;
+      var ay = y + 88;
+      alamatUsahaLines.forEach(function(ln) {
+        ctx.fillText(ln, hx, ay);
+        ay += 26;
+      });
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 21px ' + fontFamily;
+      ctx.fillText('WhatsApp / Telp: ' + NOTA_INFO_USAHA.wa, hx, ay + 4);
+
+      y = Math.max(y + logoSize + 26, ay + 28);
+
+      // Garis pembatas Kop Nota
+      ctx.strokeStyle = '#0c4a6e';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(W - padX, y);
+      ctx.stroke();
+
+      y += 26;
+
+      // 2. KOTAK NOMOR NOTA / TANGGAL (Kiri) & KEPADA YTH (Kanan)
+      var gapCol = 22;
+      var leftW = Math.round(innerW * 0.41);
+      var rightW = innerW - leftW - gapCol;
+
+      // Kotak kiri
+      drawRoundedRectCanvas_(ctx, padX, y, leftW, infoBoxH, 20);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '800 15px ' + fontFamily;
+      ctx.fillText('NOMOR NOTA', padX + 24, y + 34);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 24px monospace';
+      ctx.fillText(nota.ID_Order, padX + 24, y + 64);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '800 15px ' + fontFamily;
+      ctx.fillText('TANGGAL', padX + 24, y + 98);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '700 22px ' + fontFamily;
+      ctx.fillText(nota.Tanggal_Indo, padX + 24, y + 126);
+
+      // Kotak kanan (Kepada Yth.)
+      var rx = padX + leftW + gapCol;
+      drawRoundedRectCanvas_(ctx, rx, y, rightW, infoBoxH, 20);
+      ctx.fillStyle = '#f0f9ff';
+      ctx.fill();
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#075985';
+      ctx.font = '800 15px ' + fontFamily;
+      ctx.fillText('KEPADA YTH.', rx + 24, y + 34);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 25px ' + fontFamily;
+      var py = y + 66;
+      plgNameLines.forEach(function(ln) {
+        ctx.fillText(ln, rx + 24, py);
+        py += 32;
+      });
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 20px ' + fontFamily;
+      py += 2;
+      plgAddrLines.forEach(function(ln) {
+        ctx.fillText(ln, rx + 24, py);
+        py += 27;
+      });
+
+      y += infoBoxH + 28;
+
+      // 3. TABEL RINCIAN ITEM
+      var tblH = 228;
+      var hdrH = 54;
+      var footH = 68;
+      var rowH = tblH - hdrH - footH;
+
+      drawRoundedRectCanvas_(ctx, padX, y, innerW, tblH, 18);
+      ctx.save();
+      ctx.clip();
+
+      // Header tabel
+      ctx.fillStyle = '#0c4a6e';
+      ctx.fillRect(padX, y, innerW, hdrH);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 17px ' + fontFamily;
+      ctx.textAlign = 'left';
+      ctx.fillText('DESKRIPSI LAYANAN', padX + 26, y + 34);
+      ctx.textAlign = 'center';
+      ctx.fillText('JUMLAH', padX + innerW - 290, y + 34);
+      ctx.textAlign = 'right';
+      ctx.fillText('TOTAL HARGA', padX + innerW - 26, y + 34);
+
+      // Isi baris item
+      var ry = y + hdrH;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(padX, ry, innerW, rowH);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 24px ' + fontFamily;
+      ctx.fillText('Pengantaran Air Bersih (' + nota.Kapasitas + ')', padX + 26, ry + 46);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 19px ' + fontFamily;
+      ctx.fillText('Armada Pengantar: ' + nota.Armada, padX + 26, ry + 78);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '800 22px ' + fontFamily;
+      ctx.fillText('1 Rit', padX + innerW - 290, ry + 60);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 24px ' + fontFamily;
+      ctx.fillText(formatRp(nota.Harga_Jual), padX + innerW - 26, ry + 60);
+
+      // Footer Total Tagihan
+      var fy = ry + rowH;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(padX, fy, innerW, footH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(padX, fy);
+      ctx.lineTo(padX + innerW, fy);
+      ctx.stroke();
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#334155';
+      ctx.font = '800 19px ' + fontFamily;
+      ctx.fillText('TOTAL TAGIHAN', padX + innerW - 270, fy + 42);
+
+      ctx.fillStyle = '#0c4a6e';
+      ctx.font = '800 30px ' + fontFamily;
+      ctx.fillText(formatRp(nota.Harga_Jual), padX + innerW - 26, fy + 44);
+
+      ctx.restore();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      drawRoundedRectCanvas_(ctx, padX, y, innerW, tblH, 18);
+      ctx.stroke();
+
+      y += tblH + 30;
+
+      // 4. METODE PEMBAYARAN & STEMPEL BESAR ("LUNAS" / "BELUM LUNAS / TEMPO")
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '800 15px ' + fontFamily;
+      ctx.fillText('METODE PEMBAYARAN', padX, y + 20);
+
+      drawRoundedRectCanvas_(ctx, padX, y + 32, 200, 50, 14);
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 22px ' + fontFamily;
+      ctx.textAlign = 'center';
+      ctx.fillText(nota.Metode_Bayar, padX + 100, y + 65);
+
+      // Stempel visual miring di sisi kanan
+      var stampLabel = nota.Is_Lunas ? 'LUNAS' : 'BELUM LUNAS / TEMPO';
+      var stampStroke = nota.Is_Lunas ? '#059669' : '#dc2626';
+      var stampBg = nota.Is_Lunas ? '#ecfdf5' : '#fef2f2';
+      var stampTextCol = nota.Is_Lunas ? '#047857' : '#b91c1c';
+
+      ctx.save();
+      ctx.font = '800 30px ' + fontFamily;
+      var stW = Math.max(230, ctx.measureText(stampLabel).width + 72);
+      var stH = 72;
+      var stCenterX = W - padX - stW / 2 - 6;
+      var stCenterY = y + 52;
+
+      ctx.translate(stCenterX, stCenterY);
+      ctx.rotate(-0.055);
+
+      drawRoundedRectCanvas_(ctx, -stW / 2, -stH / 2, stW, stH, 16);
+      ctx.fillStyle = stampBg;
+      ctx.fill();
+      ctx.strokeStyle = stampStroke;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      drawRoundedRectCanvas_(ctx, -stW / 2 + 7, -stH / 2 + 7, stW - 14, stH - 14, 11);
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = stampTextCol;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(stampLabel, 0, 2);
+      ctx.restore();
+
+      y += 110;
+
+      // Garis putus-putus & Footer Nota
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(padX, y);
+      ctx.lineTo(W - padX, y);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 18px ' + fontFamily;
+      ctx.fillText('Terima kasih atas kepercayaan Anda kepada ' + NOTA_INFO_USAHA.nama + '.', padX, y + 36);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 17px ' + fontFamily;
+      ctx.fillText('E-Nota Sah • ' + nota.ID_Order, W - padX, y + 36);
+
+      return canvas.toDataURL('image/png');
+    }
+
     function copyBosLink() {
       var linkBos = getFrontendBaseUrl() + '?role=bos';
       navigator.clipboard.writeText(linkBos)
@@ -3488,6 +4198,7 @@
           (jamInfo ? '<p class="text-xs font-semibold text-sky-800 bg-sky-50 px-3 py-1.5 rounded-lg inline-block">⏱️ ' + jamInfo + '</p>' : '') +
           '<div class="flex flex-wrap items-center gap-2 pt-1">' +
             '<a href="' + wa.waUrl + '" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">📲 Kirim WA Supir</a>' +
+            '<button type="button" onclick="openNotaModalByOrderId(\'' + escapeHtml(o.ID_Order) + '\')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs font-extrabold">🧾 Nota</button>' +
             '<button type="button" onclick="openOrderInSupirView(\'' + escapeHtml(o.ID_Order) + '\')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">🔗 Simulasi Supir</button>' +
             fotoBtn +
           '</div>' +
@@ -3690,7 +4401,13 @@
         var isSudah = o.Status_Setoran === 'Sudah Setor';
         var nextSt = isSudah ? 'Belum Setor' : 'Sudah Setor';
         rowsHtml += '<tr class="hover:bg-slate-50">' +
-          '<td class="px-4 py-3"><div class="font-bold text-slate-800">' + escapeHtml(o.Pelanggan) + '</div><div class="text-xs text-slate-500 font-mono">' + escapeHtml(o.ID_Order) + ' • ' + escapeHtml(o.Kapasitas) + '</div></td>' +
+          '<td class="px-4 py-3">' +
+            '<div class="font-bold text-slate-800">' + escapeHtml(o.Pelanggan) + '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5 mt-0.5">' +
+              '<span class="text-xs text-slate-500 font-mono">' + escapeHtml(o.ID_Order) + ' • ' + escapeHtml(o.Kapasitas) + '</span>' +
+              '<button type="button" onclick="openNotaModalByOrderId(\'' + escapeHtml(o.ID_Order) + '\')" class="px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-extrabold">🧾 Nota</button>' +
+            '</div>' +
+          '</td>' +
           '<td class="px-4 py-3"><div class="font-bold text-slate-800">' + escapeHtml(o.Supir) + '</div><div class="text-xs text-slate-500">' + escapeHtml(o.Armada) + '</div></td>' +
           '<td class="px-4 py-3 text-right font-semibold">' + formatRp(o.Harga_Jual) + '</td>' +
           '<td class="px-4 py-3 text-center whitespace-nowrap">' + getMetodeBadgeHtml(o, false) + '</td>' +
@@ -3744,6 +4461,7 @@
             '</div>' +
             '<div class="flex items-center gap-2 shrink-0">' +
               '<span class="text-base font-extrabold text-violet-800">' + formatRp(p.Harga_Jual) + '</span>' +
+              '<button type="button" onclick="openNotaModalByOrderId(\'' + escapeHtml(p.ID_Order) + '\')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs font-extrabold">🧾 Nota</button>' +
               (waNum ? '<a href="https://wa.me/' + waNum + '" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">📞 WA</a>' : '') +
               '<button type="button" onclick="markOrderLunasClick(\'' + escapeHtml(p.ID_Order) + '\')" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold shadow">✅ Tandai Lunas</button>' +
             '</div>' +
@@ -3755,7 +4473,10 @@
               '<p class="text-base text-slate-600">Tanggal: <b>' + escapeHtml(p.Tanggal) + '</b> • Supir: <b>' + escapeHtml(p.Supir) + '</b></p>' +
               '<div class="mt-1">' + getMetodeBadgeHtml(p, true) + '</div>' +
             '</div>' +
-            '<span class="text-xl sm:text-2xl font-extrabold text-violet-800">' + formatRp(p.Harga_Jual) + '</span>' +
+            '<div class="flex flex-wrap items-center gap-3 shrink-0">' +
+              '<button type="button" onclick="openNotaModalByOrderId(\'' + escapeHtml(p.ID_Order) + '\')" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-extrabold text-sm">🧾 Nota</button>' +
+              '<span class="text-xl sm:text-2xl font-extrabold text-violet-800">' + formatRp(p.Harga_Jual) + '</span>' +
+            '</div>' +
           '</div>';
         }
       });
@@ -4634,8 +5355,11 @@
             (jam ? '<p class="text-sm sm:text-base font-semibold text-sky-900 bg-white px-3.5 py-2 rounded-xl border border-slate-200">⏱️ ' + jam + '</p>' : '') +
             '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
               '<span class="text-base font-bold text-slate-700">Bagian Bos: <b class="text-emerald-800">' + formatRp(o.Bagian_Bos) + '</b> (' + escapeHtml(o.Status_Setoran) + ')</span>' +
-              '<span>' + getMetodeBadgeHtml(o, true) + '</span>' +
-              fotoBtn +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span>' + getMetodeBadgeHtml(o, true) + '</span>' +
+                '<button type="button" onclick="openNotaModalByOrderId(\'' + escapeHtml(o.ID_Order) + '\')" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-extrabold text-sm">🧾 Nota</button>' +
+                fotoBtn +
+              '</div>' +
             '</div>' +
           '</div>';
         });
