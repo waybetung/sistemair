@@ -560,8 +560,8 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
         <h2 class="font-extrabold text-slate-800 text-lg">Rekap &amp; Penagihan Setoran Supir</h2>
         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Dihitung dari ritase <b>Selesai</b>. Sisa Bersih Setoran ke Bos = <b>Uang Tunai di Supir &minus; Bagi Hasil Supir</b>.
-          Bagi hasil supir langsung cair hari itu juga dari semua ritase (Tunai, Transfer, maupun Tempo).
+          Dihitung otomatis dari ritase <b>Selesai</b>. Rumus Sisa Bersih Setoran =
+          <b>Uang Tunai di Supir &minus; Biaya Isi Air &minus; Bensin (Potong Setoran) &minus; Pendapatan Supir (Bagi Hasil + Uang Makan 1x/hari)</b>.
         </p>
         <!-- Ringkasan Total Harian Semua Supir -->
         <div id="adminSetoranSummary" class="mt-4"></div>
@@ -610,12 +610,21 @@
       <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="bg-rose-700 text-white px-5 py-4">
           <h2 class="font-extrabold text-base sm:text-lg">Input Pengeluaran Harian</h2>
-          <p class="text-xs text-rose-100">Bensin, Uang Makan &amp; Operasional Tanggungan Bos</p>
+          <p class="text-xs text-rose-100">Bensin, Tambahan Uang Makan &amp; Operasional Usaha</p>
         </div>
         <form id="formPengeluaran" onsubmit="handleSavePengeluaran(event)" class="p-5 space-y-3.5">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
-            <input type="date" id="expTanggal" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
+              <input type="date" id="expTanggal" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Sumber Dana</label>
+              <select id="expSumberDana" class="w-full border border-rose-300 rounded-xl px-3 py-2 text-sm font-extrabold bg-rose-50/50 text-rose-950">
+                <option value="Potong Setoran" selected>💵 Potong Setoran Supir</option>
+                <option value="Kas Bos">🏦 Kas Bos (Tidak Potong Setoran)</option>
+              </select>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -642,9 +651,29 @@
               <input type="number" id="expLainnya" min="0" step="1000" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
             </div>
           </div>
+          <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+            ℹ️ <b>Catatan Uang Makan:</b> Uang makan harian rutin sudah <b>otomatis dihitung</b> (1x per hari kerja saat supir punya minimal 1 order Selesai). Isi kolom Uang Makan di atas hanya jika ada tambahan khusus.
+          </p>
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">Catatan Tambahan</label>
             <input type="text" id="expCatatan" placeholder="Contoh: Isi solar full / tambal ban" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-xs font-bold text-slate-700">🧾 Upload Foto Struk / Nota (Opsional)</label>
+              <button type="button" id="expClearFotoBtn" onclick="clearAdminExpPhoto()" class="hidden text-xs font-bold text-rose-600 hover:underline">Hapus Foto</button>
+            </div>
+            <input
+              type="file"
+              id="expFotoStrukInput"
+              accept="image/*"
+              onchange="handleAdminExpPhotoSelected(event)"
+              class="block w-full text-xs text-slate-600 file:mr-2.5 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-rose-600 file:text-white hover:file:bg-rose-700 cursor-pointer"
+            />
+            <div id="expFotoPreviewBox" class="hidden space-y-1.5 pt-1">
+              <img id="expFotoPreviewImg" src="" alt="Preview Struk" class="max-h-40 rounded-xl border border-slate-200 object-contain" />
+              <p id="expFotoInfoText" class="text-[11px] font-bold text-emerald-700">✅ Foto struk siap disimpan (terkompresi otomatis)</p>
+            </div>
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow transition">
             💾 Simpan Pengeluaran Harian
@@ -653,19 +682,21 @@
       </div>
 
       <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-extrabold text-slate-800 text-base">Catatan Pengeluaran Tanggal Ini</h3>
           <span id="expTotalBadge" class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-extrabold text-xs">Total: Rp 0</span>
         </div>
+        <div id="adminAutoMakanBanner" class="px-5 py-3 bg-amber-50/70 border-b border-amber-200 text-xs text-amber-950 font-semibold"></div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="bg-slate-50 text-slate-600 text-xs uppercase font-extrabold border-b">
               <tr>
                 <th class="px-4 py-3">Armada &amp; Supir</th>
-                <th class="px-4 py-3 text-right">Bensin</th>
-                <th class="px-4 py-3 text-right">Uang Makan</th>
-                <th class="px-4 py-3 text-right">Lainnya</th>
-                <th class="px-4 py-3">Catatan</th>
+                <th class="px-3 py-3 text-center">Sumber Dana</th>
+                <th class="px-3 py-3 text-right">Bensin</th>
+                <th class="px-3 py-3 text-right">Makan (Manual)</th>
+                <th class="px-3 py-3 text-right">Lainnya</th>
+                <th class="px-4 py-3">Catatan &amp; Struk</th>
                 <th class="px-3 py-3 text-center">Aksi</th>
               </tr>
             </thead>
@@ -946,6 +977,18 @@
       <div id="bosOrdersList" class="space-y-4"></div>
     </section>
 
+    <!-- BAGIAN BOS: DAFTAR PENGELUARAN HARIAN & STRUK BENSIN (READ-ONLY) -->
+    <section class="bg-white rounded-3xl shadow-sm border-2 border-rose-200 p-6 sm:p-7 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-rose-200 pb-4">
+        <div>
+          <h3 class="text-xl sm:text-2xl font-extrabold text-rose-950">⛽ Pengeluaran Harian &amp; Struk Bensin</h3>
+          <p class="text-base text-slate-600">Rincian uang makan otomatis, bensin potong setoran / kas Bos &amp; foto struk</p>
+        </div>
+        <span id="bosPengeluaranTotalBadge" class="px-4 py-1.5 rounded-full bg-rose-600 text-white font-extrabold text-base">Rp 0</span>
+      </div>
+      <div id="bosPengeluaranList" class="space-y-3"></div>
+    </section>
+
     <!-- BAGIAN 3 BOS: PUSAT LAPORAN HARIAN / BULANAN / TAHUNAN (JAN-DES) -->
     <section class="bg-white rounded-3xl shadow-md border-2 border-sky-200 p-6 sm:p-8 space-y-6">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-5">
@@ -1056,6 +1099,7 @@
         </div>
         <p class="text-sm sm:text-base font-semibold text-emerald-50 pt-1">Bagi Hasil Anda Untuk Ritase Ini:</p>
         <p id="supirRewardNominal" class="text-4xl sm:text-5xl font-extrabold tracking-tight py-1">Rp 0</p>
+        <p id="supirRewardTotalHariIni" class="text-xs sm:text-sm font-extrabold bg-emerald-950/35 border border-emerald-300/40 rounded-xl px-3 py-2"></p>
         <p id="supirRewardMetode" class="hidden text-xs sm:text-sm font-extrabold bg-white/15 rounded-xl px-3 py-2"></p>
         <p class="text-xs text-emerald-100">Terima kasih! Data jam selesai &amp; foto bukti telah tercatat otomatis.</p>
       </div>
@@ -1157,6 +1201,80 @@
         </div>
 
         <div id="supirStepsContainer" class="space-y-3"></div>
+      </div>
+
+      <!-- KARTU RINGKASAN UANG & PENDAPATAN SUPIR HARI INI + PANEL LIPAT CATAT BELI BENSIN -->
+      <div class="bg-white rounded-3xl shadow-sm border-2 border-emerald-200 p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="font-extrabold text-slate-900 text-base">💰 Ringkasan Uang &amp; Pendapatan Hari Ini</h3>
+            <p id="supirRingkasanSubtitle" class="text-xs text-slate-500">Khusus ritase Anda pada tanggal order ini</p>
+          </div>
+          <span id="supirRingkasanRitBadge" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-xs shrink-0">
+            0 Rit Selesai
+          </span>
+        </div>
+
+        <!-- Kontainer Rincian Hak Supir & Sisa Wajib Setor -->
+        <div id="supirRingkasanContent" class="space-y-3"></div>
+
+        <!-- Tombol & Panel Lipat Simpel: Catat Beli Bensin + Foto Struk -->
+        <div class="pt-2 border-t border-slate-200 space-y-3">
+          <button
+            type="button"
+            id="btnToggleBensinSupir"
+            onclick="toggleSupirBensinPanel()"
+            class="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow flex items-center justify-between gap-2 transition"
+          >
+            <span>⛽ Catat Beli Bensin (+ Foto Struk)</span>
+            <span id="supirBensinChevron" class="text-xs bg-white/40 px-2.5 py-0.5 rounded-lg font-extrabold">Buka ▾</span>
+          </button>
+
+          <form id="supirBensinPanel" onsubmit="handleSaveBensinSupir(event)" class="hidden bg-amber-50/70 border-2 border-amber-300 rounded-2xl p-4 space-y-3">
+            <p class="text-xs text-amber-950 font-semibold leading-relaxed">
+              Nominal bensin otomatis tercatat atas nama &amp; mobil Anda hari ini dan langsung <b>memotong uang setoran tunai</b>.
+            </p>
+            <div>
+              <label for="supirBensinNominal" class="block text-xs font-extrabold text-slate-700 mb-1">Nominal Bensin (Rp) *</label>
+              <input
+                type="number"
+                id="supirBensinNominal"
+                inputmode="numeric"
+                min="1000"
+                step="500"
+                required
+                placeholder="Contoh: 50000"
+                class="w-full border-2 border-amber-300 focus:border-amber-600 rounded-xl px-3.5 py-2.5 text-base font-extrabold text-slate-900 bg-white outline-none"
+              />
+            </div>
+            <div>
+              <label for="supirBensinFotoInput" class="block text-xs font-extrabold text-slate-700 mb-1">
+                Foto Struk / Nota Bensin * <span class="text-rose-700">(Wajib)</span>
+              </label>
+              <input
+                type="file"
+                id="supirBensinFotoInput"
+                accept="image/*"
+                capture="environment"
+                onchange="handleSupirBensinPhotoSelected(event)"
+                class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-amber-600 file:text-white hover:file:bg-amber-700 cursor-pointer"
+              />
+              <div id="supirBensinPreviewBox" class="hidden space-y-1.5 pt-2">
+                <img id="supirBensinPreviewImg" src="" alt="Preview Struk Bensin" class="w-full max-h-48 object-contain rounded-xl border border-amber-300 bg-white" />
+                <p id="supirBensinInfoText" class="text-xs font-bold text-emerald-700">✅ Foto struk siap dikirim (terkompresi otomatis)</p>
+              </div>
+            </div>
+            <button
+              type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md transition"
+            >
+              💾 Simpan Bensin &amp; Potong Setoran
+            </button>
+          </form>
+
+          <!-- Daftar Riwayat Bensin Supir Hari Ini -->
+          <div id="supirRiwayatBensinBox" class="hidden space-y-1.5"></div>
+        </div>
       </div>
 
     </div>
@@ -1291,8 +1409,12 @@
       lastCreatedOrder: null,
       lastWaMessageText: '',
       currentSupirOrder: null,
+      currentSupirRingkasan: null,
       supirMetodeBayar: '',
       pendingCompressedPhoto: '',
+      pendingSupirBensinPhoto: '',
+      pendingAdminExpPhoto: '',
+      supirBensinPanelOpen: false,
       trackMode: false,
       trackOrderId: '',
       trackTimer: null,
@@ -1598,6 +1720,7 @@
       var today = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
       return {
         today: today,
+        uangMakanDefault: 20000,
         pelanggan: [
           {
             ID_Pelanggan: 'PLG-001',
@@ -1613,8 +1736,8 @@
           }
         ],
         supir: [
-          { ID_Supir: 'SUP-01', Nama_Supir: 'Pak Budi', No_WA: '081311112222', Tipe: 'Tetap', Rate_1Kubik: 25000, Rate_2Kubik: 35000, Rate_8Kubik: 75000 },
-          { ID_Supir: 'SUP-02', Nama_Supir: 'Pak Agus', No_WA: '081333334444', Tipe: 'Tetap', Rate_1Kubik: 25000, Rate_2Kubik: 35000, Rate_8Kubik: 75000 }
+          { ID_Supir: 'SUP-01', Nama_Supir: 'Pak Budi', No_WA: '081311112222', Tipe: 'Tetap', Rate_1Kubik: 25000, Rate_2Kubik: 35000, Rate_8Kubik: 75000, Uang_Makan_Harian: 20000 },
+          { ID_Supir: 'SUP-02', Nama_Supir: 'Pak Agus', No_WA: '081333334444', Tipe: 'Tetap', Rate_1Kubik: 25000, Rate_2Kubik: 35000, Rate_8Kubik: 75000, Uang_Makan_Harian: 20000 }
         ],
         armada: [
           { ID_Armada: 'ARM-01', Nama_Mobil: 'Gran Max 01 (BE 9101 KCL)', Tipe_Mobil: 'Kecil', Supir_Default: 'Pak Budi', ID_GPS: 'GPS-GM01' },
@@ -1640,7 +1763,7 @@
         if (p === '112233') return { success: true, role: 'bos', authToken: 'mock-token-bos' };
         return { success: false, authError: true, message: 'PIN salah (Demo: Admin 123456 / Bos 112233).' };
       }
-      var publicActions = ['ping', 'verifyPin', 'getOrderForSupir', 'updateOrderStatus', 'getTrackingOrder'];
+      var publicActions = ['ping', 'verifyPin', 'getOrderForSupir', 'updateOrderStatus', 'saveBensinSupir', 'getTrackingOrder'];
       if (publicActions.indexOf(action) === -1) {
         if (data.authToken !== 'mock-token-admin' && data.authToken !== 'mock-token-bos') {
           return { success: false, authError: true, message: 'PIN diperlukan.' };
@@ -1751,7 +1874,43 @@
         var found = db.orders.find(function(x) { return x.ID_Order.toLowerCase() === oid; });
         if (!found) return { success: false, invalidOrderId: true, message: 'Order tidak ditemukan.' };
         var smb = db.sumberAir.find(function(s) { return s.Nama_Sumber === found.Sumber_Air; }) || {};
-        return { success: true, order: Object.assign({}, found, { Maps_Sumber: smb.Maps_Url || '' }) };
+        var supLower = String(found.Supir || '').trim().toLowerCase();
+        var ordSupDay = db.orders.filter(function(x) {
+          return x.Tanggal === found.Tanggal && String(x.Supir || '').trim().toLowerCase() === supLower;
+        });
+        var expSupDay = db.pengeluaran.filter(function(e) {
+          return e.Tanggal === found.Tanggal && isNamedSupirClient_(e.Supir) && String(e.Supir || '').trim().toLowerCase() === supLower;
+        });
+        var tarifM = getTarifUangMakanClient_(found.Supir, db.supir, db.uangMakanDefault);
+        var rkSup = hitungRingkasanSupirClient_(ordSupDay, expSupDay, tarifM);
+        return {
+          success: true,
+          order: Object.assign({}, found, { Maps_Sumber: smb.Maps_Url || '' }),
+          ringkasanHariIni: Object.assign({ Tanggal: found.Tanggal, Supir: found.Supir }, rkSup)
+        };
+      }
+      if (action === 'saveBensinSupir') {
+        var bOid = String(data.orderId || '').trim().toLowerCase();
+        var bOrd = bOid ? db.orders.find(function(x) { return x.ID_Order.toLowerCase() === bOid; }) : null;
+        if (!bOrd) throw new Error('ID Order tidak valid.');
+        var nomBensin = Number(data.bensin || data.Bensin || 0);
+        if (nomBensin <= 0) throw new Error('Nominal bensin wajib diisi lebih dari 0.');
+        var fStruk = String(data.fotoStruk || data.Foto_Struk || '').trim();
+        if (!fStruk) throw new Error('Foto Struk Nota Bensin wajib dilampirkan.');
+        db.pengeluaran.push({
+          ID_Pengeluaran: 'EXP-' + (db.pengeluaran.length + 1),
+          Tanggal: bOrd.Tanggal,
+          Armada: bOrd.Armada,
+          Supir: bOrd.Supir,
+          Bensin: nomBensin,
+          Uang_Makan: 0,
+          Lainnya: 0,
+          Total: nomBensin,
+          Catatan: 'Input Bensin Supir (' + bOrd.ID_Order + ')',
+          Sumber_Dana: 'Potong Setoran',
+          Foto_Struk: fStruk
+        });
+        return runLocalMock_('getOrderForSupir', { orderId: bOrd.ID_Order });
       }
       if (action === 'updateOrderStatus') {
         var ord = db.orders.find(function(x) { return x.ID_Order === data.orderId; });
@@ -1793,7 +1952,9 @@
           Uang_Makan: Number(data.Uang_Makan || 0),
           Lainnya: Number(data.Lainnya || 0),
           Total: Number(data.Bensin || 0) + Number(data.Uang_Makan || 0) + Number(data.Lainnya || 0),
-          Catatan: data.Catatan || ''
+          Catatan: data.Catatan || '',
+          Sumber_Dana: normalizeSumberDanaClient(data.Sumber_Dana),
+          Foto_Struk: String(data.fotoStruk || data.Foto_Struk || '')
         });
         return { success: true };
       }
@@ -1821,15 +1982,31 @@
         var fYear = data.filterYear || fMonth.slice(0, 4);
 
         function calc(oa, ea) {
-          var omz = 0, isi = 0, bh = 0, bb = 0, sel = 0, ben = 0, mak = 0, lai = 0;
-          oa.forEach(function(o) { omz += o.Harga_Jual; isi += o.Biaya_Isi_Air; bh += o.Bagi_Hasil_Supir; bb += o.Bagian_Bos; if (o.Status === 'Selesai') sel++; });
-          ea.forEach(function(e) { ben += e.Bensin; mak += e.Uang_Makan; lai += e.Lainnya; });
+          var omz = 0, isi = 0, bh = 0, bb = 0, sel = 0, ben = 0, makMan = 0, lai = 0;
+          var activeDays = {};
+          oa.forEach(function(o) {
+            omz += o.Harga_Jual; isi += o.Biaya_Isi_Air; bh += o.Bagi_Hasil_Supir; bb += o.Bagian_Bos;
+            if (o.Status === 'Selesai') {
+              sel++;
+              if (o.Tanggal && o.Supir) activeDays[o.Tanggal + '||' + String(o.Supir).trim().toLowerCase()] = o.Supir;
+            }
+          });
+          var makOto = 0, hk = 0;
+          Object.keys(activeDays).forEach(function(k) {
+            hk++;
+            makOto += getTarifUangMakanClient_(activeDays[k], db.supir, db.uangMakanDefault);
+          });
+          ea.forEach(function(e) { ben += e.Bensin; makMan += e.Uang_Makan; lai += e.Lainnya; });
+          var totMak = makOto + makMan;
+          var totExp = ben + totMak + lai;
           return {
-            Total_Order: oa.length, Order_Selesai: sel, Order_Proses: oa.length - sel,
-            Omzet: omz, Biaya_Isi_Air: isi, Total_Bagi_Hasil_Supir: bh, Total_Bagian_Bos_Sebelum_Bensin: bb,
-            Total_Bensin: ben, Total_Uang_Makan: mak, Total_Bensin_Dan_Makan: ben + mak,
-            Total_Pengeluaran_Lainnya: lai, Total_Pengeluaran: ben + mak + lai,
-            Laba_Bersih_Bos: omz - isi - bh - (ben + mak + lai)
+            Total_Order: oa.length, Order_Selesai: sel, Order_Proses: oa.length - sel, Hari_Kerja_Supir: hk,
+            Omzet: omz, Biaya_Isi_Air: isi, Total_Bagi_Hasil_Supir: bh,
+            Uang_Makan_Otomatis: makOto, Uang_Makan_Manual: makMan, Total_Pendapatan_Supir: bh + makOto,
+            Total_Bagian_Bos_Sebelum_Bensin: bb,
+            Total_Bensin: ben, Total_Uang_Makan: totMak, Total_Bensin_Dan_Makan: ben + totMak,
+            Total_Pengeluaran_Lainnya: lai, Total_Pengeluaran: totExp,
+            Laba_Bersih_Bos: omz - isi - bh - totExp
           };
         }
 
@@ -1855,20 +2032,33 @@
 
         var mapSet = {};
         ordDay.forEach(function(o) {
-          if (!mapSet[o.Supir]) {
-            mapSet[o.Supir] = { Supir: o.Supir, No_WA_Supir: o.No_WA_Supir, Jumlah_Order: 0, Order_Selesai: 0, Total_Omzet: 0, Total_Biaya_Isi: 0, Total_Bagi_Hasil: 0, Total_Wajib_Setor_Bos: 0, Belum_Setor: 0, Sudah_Setor: 0, Jumlah_Belum_Setor: 0 };
+          var disp = String(o.Supir || '').trim() || 'Tanpa Nama';
+          var mk = disp.toLowerCase();
+          if (!mapSet[mk]) {
+            mapSet[mk] = { Supir: disp, No_WA_Supir: o.No_WA_Supir, Jumlah_Order: 0, Order_Selesai: 0, Total_Omzet: 0, Total_Biaya_Isi: 0, Total_Bagi_Hasil: 0, Total_Wajib_Setor_Bos: 0, Belum_Setor: 0, Sudah_Setor: 0, Jumlah_Belum_Setor: 0 };
           }
-          var s = mapSet[o.Supir];
+          var s = mapSet[mk];
           s.Jumlah_Order++; if (o.Status === 'Selesai') s.Order_Selesai++;
           s.Total_Omzet += o.Harga_Jual; s.Total_Biaya_Isi += o.Biaya_Isi_Air; s.Total_Bagi_Hasil += o.Bagi_Hasil_Supir; s.Total_Wajib_Setor_Bos += o.Bagian_Bos;
           if (o.Status_Setoran === 'Sudah Setor') s.Sudah_Setor += o.Bagian_Bos;
           else { s.Belum_Setor += o.Bagian_Bos; s.Jumlah_Belum_Setor++; }
         });
+        expDay.forEach(function(e) {
+          if (e.Bensin > 0 && normalizeSumberDanaClient(e.Sumber_Dana) === 'Potong Setoran' && isNamedSupirClient_(e.Supir)) {
+            var mkE = String(e.Supir).trim().toLowerCase();
+            if (!mapSet[mkE]) {
+              mapSet[mkE] = { Supir: String(e.Supir).trim(), No_WA_Supir: '', Jumlah_Order: 0, Order_Selesai: 0, Total_Omzet: 0, Total_Biaya_Isi: 0, Total_Bagi_Hasil: 0, Total_Wajib_Setor_Bos: 0, Belum_Setor: 0, Sudah_Setor: 0, Jumlah_Belum_Setor: 0 };
+            }
+          }
+        });
 
         var supTetap = db.supir.filter(function(s) { return s.Tipe === 'Tetap'; });
-        Object.keys(mapSet).forEach(function(k) {
-          var bayarSup = hitungRingkasanPembayaranClient_(ordDay.filter(function(o) { return o.Supir === k; }));
-          Object.keys(bayarSup).forEach(function(key) { mapSet[k][key] = bayarSup[key]; });
+        var setoranListMock = Object.keys(mapSet).map(function(mk) {
+          var st = mapSet[mk];
+          var ordS = ordDay.filter(function(o) { return (String(o.Supir || '').trim() || 'Tanpa Nama').toLowerCase() === mk; });
+          var expS = isNamedSupirClient_(st.Supir) ? expDay.filter(function(e) { return isNamedSupirClient_(e.Supir) && String(e.Supir).trim().toLowerCase() === mk; }) : [];
+          var tarif = getTarifUangMakanClient_(st.Supir, db.supir, db.uangMakanDefault);
+          return Object.assign(st, hitungRingkasanSupirClient_(ordS, expS, tarif));
         });
         var piutangMock = db.orders.filter(function(o) { return o.Status_Lunas === 'Belum Lunas'; }).map(function(o) {
           var plgM = db.pelanggan.find(function(p) { return p.Nama === o.Pelanggan; }) || {};
@@ -1894,13 +2084,14 @@
           filterDate: fDate,
           filterMonth: fMonth,
           filterYear: fYear,
+          uangMakanDefault: db.uangMakanDefault,
           master: { pelanggan: db.pelanggan, supir: db.supir, armada: db.armada, sumberAir: db.sumberAir },
           ordersHarian: ordDay.slice().reverse(),
           pengeluaranHarian: expDay.slice().reverse(),
           absensiHarian: absMon.slice().reverse(),
           absensiBulanan: absMon.slice().reverse(),
-          setoranPerSupir: Object.keys(mapSet).map(function(k) { return mapSet[k]; }),
-          ringkasanPembayaranHarian: hitungRingkasanPembayaranClient_(ordDay),
+          setoranPerSupir: setoranListMock,
+          ringkasanPembayaranHarian: hitungRingkasanHarianTotalClient_(setoranListMock),
           daftarPiutang: piutangMock,
           totalPiutang: piutangMock.reduce(function(a, p) { return a + p.Harga_Jual; }, 0),
           rekapHarian: calc(ordDay, expDay),
@@ -1945,46 +2136,208 @@
       return statusLunasFromMetode(o && o.Metode_Bayar);
     }
 
+    function normalizeSumberDanaClient(val) {
+      var s = String(val || '').trim().toLowerCase();
+      if (s === 'kas bos' || s === 'kas' || s === 'bos') return 'Kas Bos';
+      return 'Potong Setoran';
+    }
+
+    function isNamedSupirClient_(val) {
+      var s = String(val || '').trim();
+      return Boolean(s && s !== '-' && s.toLowerCase() !== 'tanpa nama');
+    }
+
+    function getTarifUangMakanClient_(namaSupir, supirList, defaultVal) {
+      var fallback = (typeof defaultVal === 'number') ? defaultVal : 20000;
+      var target = String(namaSupir || '').trim().toLowerCase();
+      if (!target || target === '-' || target === 'tanpa nama') return fallback;
+      var list = supirList || [];
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].Nama_Supir || '').trim().toLowerCase() === target) {
+          return (typeof list[i].Uang_Makan_Harian === 'number') ? list[i].Uang_Makan_Harian : fallback;
+        }
+      }
+      return fallback;
+    }
+
     /**
-     * Mirror dari hitungRingkasanPembayaran_() di Code.gs (dipakai mock lokal & fallback
-     * bila backend lama belum mengirim field pembayaran). Hanya ritase "Selesai" yang dihitung.
+     * Mirror dari hitungRingkasanSupirHarian_() di Code.gs (dipakai mock lokal & fallback browser).
      */
-    function hitungRingkasanPembayaranClient_(orders) {
+    function hitungRingkasanSupirClient_(ordersSupir, expSupir, tarifUangMakan) {
+      var listOrders = ordersSupir || [];
+      var listExp = expSupir || [];
+      var tarifMakan = (typeof tarifUangMakan === 'number') ? tarifUangMakan : 20000;
+
       var r = {
-        Ritase_Selesai: 0, Ritase_Belum_Setor: 0,
-        Jumlah_Tunai: 0, Jumlah_Transfer: 0, Jumlah_Tempo: 0,
-        Total_Tunai: 0, Uang_Tunai_Di_Supir: 0, Total_Transfer: 0, Total_Tempo: 0,
-        Total_Bagi_Hasil_Supir: 0, Bagi_Hasil_Belum_Diperhitungkan: 0,
-        Sisa_Bersih_Setoran: 0, Bos_Bayar_Selisih: 0
+        Jumlah_Order_Total: listOrders.length,
+        Ritase_Selesai: 0,
+        Ritase_Belum_Setor: 0,
+        Semua_Sudah_Setor: false,
+        Jumlah_Tunai: 0,
+        Jumlah_Tunai_Belum_Setor: 0,
+        Jumlah_Transfer: 0,
+        Jumlah_Tempo: 0,
+        Total_Tunai: 0,
+        Uang_Tunai_Di_Supir: 0,
+        Total_Transfer: 0,
+        Total_Tempo: 0,
+        Total_Biaya_Isi_Air: 0,
+        Biaya_Isi_Belum_Setor: 0,
+        Total_Bensin_Potong_Setoran: 0,
+        Total_Bensin_Supir: 0,
+        Total_Bensin_Kas_Bos: 0,
+        Bensin_Belum_Diperhitungkan: 0,
+        Total_Bagi_Hasil_Supir: 0,
+        Bagi_Hasil_Belum_Diperhitungkan: 0,
+        Tarif_Uang_Makan_Harian: tarifMakan,
+        Uang_Makan_Otomatis: 0,
+        Uang_Makan_Belum_Diperhitungkan: 0,
+        Total_Pendapatan_Supir: 0,
+        Pendapatan_Supir_Belum_Diperhitungkan: 0,
+        Sisa_Bersih_Setoran: 0,
+        Nilai_Setoran_Harian_Penuh: 0,
+        Bos_Bayar_Selisih: 0,
+        Riwayat_Bensin: []
       };
-      (orders || []).forEach(function(o) {
-        if (o.Status !== 'Selesai') return;
-        var metode = getOrderMetode(o);
+
+      var allOrdersMarkedSudah = listOrders.length > 0;
+      listOrders.forEach(function(o) {
         var belumSetor = o.Status_Setoran !== 'Sudah Setor';
+        if (belumSetor) allOrdersMarkedSudah = false;
+        if (o.Status !== 'Selesai') return;
+
+        var metode = getOrderMetode(o);
         var harga = Number(o.Harga_Jual) || 0;
+        var biayaIsi = Number(o.Biaya_Isi_Air) || 0;
         var bagi = Number(o.Bagi_Hasil_Supir) || 0;
+
         r.Ritase_Selesai++;
+        r.Total_Biaya_Isi_Air += biayaIsi;
         r.Total_Bagi_Hasil_Supir += bagi;
-        if (belumSetor) { r.Ritase_Belum_Setor++; r.Bagi_Hasil_Belum_Diperhitungkan += bagi; }
+
+        if (belumSetor) {
+          r.Ritase_Belum_Setor++;
+          r.Biaya_Isi_Belum_Setor += biayaIsi;
+          r.Bagi_Hasil_Belum_Diperhitungkan += bagi;
+        }
         if (metode === 'Transfer') { r.Jumlah_Transfer++; r.Total_Transfer += harga; }
         else if (metode === 'Tempo') { r.Jumlah_Tempo++; r.Total_Tempo += harga; }
-        else { r.Jumlah_Tunai++; r.Total_Tunai += harga; if (belumSetor) r.Uang_Tunai_Di_Supir += harga; }
+        else {
+          r.Jumlah_Tunai++; r.Total_Tunai += harga;
+          if (belumSetor) { r.Jumlah_Tunai_Belum_Setor++; r.Uang_Tunai_Di_Supir += harga; }
+        }
       });
-      r.Sisa_Bersih_Setoran = r.Uang_Tunai_Di_Supir - r.Bagi_Hasil_Belum_Diperhitungkan;
+
+      listExp.forEach(function(e) {
+        var bensin = Number(e.Bensin) || 0;
+        if (bensin <= 0) return;
+        var sumber = normalizeSumberDanaClient(e.Sumber_Dana);
+        if (sumber === 'Potong Setoran') r.Total_Bensin_Potong_Setoran += bensin;
+        else r.Total_Bensin_Kas_Bos += bensin;
+        r.Riwayat_Bensin.push({
+          ID_Pengeluaran: String(e.ID_Pengeluaran || ''),
+          Bensin: bensin,
+          Sumber_Dana: sumber,
+          Foto_Struk: String(e.Foto_Struk || ''),
+          Catatan: String(e.Catatan || '')
+        });
+      });
+
+      r.Total_Bensin_Supir = r.Total_Bensin_Potong_Setoran;
+      r.Uang_Makan_Otomatis = r.Ritase_Selesai >= 1 ? tarifMakan : 0;
+      r.Total_Pendapatan_Supir = r.Total_Bagi_Hasil_Supir + r.Uang_Makan_Otomatis;
+      r.Nilai_Setoran_Harian_Penuh =
+        r.Total_Tunai - r.Total_Biaya_Isi_Air - r.Total_Bensin_Potong_Setoran - r.Total_Bagi_Hasil_Supir - r.Uang_Makan_Otomatis;
+
+      r.Semua_Sudah_Setor = (r.Ritase_Selesai > 0 && r.Ritase_Belum_Setor === 0) || allOrdersMarkedSudah;
+      r.Bensin_Belum_Diperhitungkan = r.Semua_Sudah_Setor ? 0 : r.Total_Bensin_Potong_Setoran;
+      r.Uang_Makan_Belum_Diperhitungkan = r.Semua_Sudah_Setor ? 0 : r.Uang_Makan_Otomatis;
+      r.Pendapatan_Supir_Belum_Diperhitungkan = r.Bagi_Hasil_Belum_Diperhitungkan + r.Uang_Makan_Belum_Diperhitungkan;
+
+      r.Sisa_Bersih_Setoran =
+        r.Uang_Tunai_Di_Supir - r.Biaya_Isi_Belum_Setor - r.Bensin_Belum_Diperhitungkan - r.Bagi_Hasil_Belum_Diperhitungkan - r.Uang_Makan_Belum_Diperhitungkan;
       r.Bos_Bayar_Selisih = r.Sisa_Bersih_Setoran < 0 ? Math.abs(r.Sisa_Bersih_Setoran) : 0;
       return r;
     }
 
-    /** Ringkasan pembayaran per supir (pakai data backend bila ada, jika tidak hitung di browser). */
+    function hitungRingkasanHarianTotalClient_(setoranList) {
+      var list = setoranList || [];
+      var tot = {
+        Jumlah_Supir_Aktif: 0, Ritase_Selesai: 0, Ritase_Belum_Setor: 0,
+        Semua_Sudah_Setor: list.length > 0,
+        Jumlah_Tunai: 0, Jumlah_Tunai_Belum_Setor: 0, Jumlah_Transfer: 0, Jumlah_Tempo: 0,
+        Total_Tunai: 0, Uang_Tunai_Di_Supir: 0, Total_Transfer: 0, Total_Tempo: 0,
+        Total_Biaya_Isi_Air: 0, Biaya_Isi_Belum_Setor: 0,
+        Total_Bensin_Potong_Setoran: 0, Total_Bensin_Supir: 0, Total_Bensin_Kas_Bos: 0, Bensin_Belum_Diperhitungkan: 0,
+        Total_Bagi_Hasil_Supir: 0, Bagi_Hasil_Belum_Diperhitungkan: 0,
+        Uang_Makan_Otomatis: 0, Uang_Makan_Belum_Diperhitungkan: 0,
+        Total_Pendapatan_Supir: 0, Pendapatan_Supir_Belum_Diperhitungkan: 0,
+        Sisa_Bersih_Setoran: 0, Nilai_Setoran_Harian_Penuh: 0, Bos_Bayar_Selisih: 0, Total_Selisih_Per_Supir: 0
+      };
+      list.forEach(function(s) {
+        if ((s.Ritase_Selesai || 0) >= 1) tot.Jumlah_Supir_Aktif++;
+        if (!s.Semua_Sudah_Setor) tot.Semua_Sudah_Setor = false;
+        tot.Ritase_Selesai += (s.Ritase_Selesai || 0);
+        tot.Ritase_Belum_Setor += (s.Ritase_Belum_Setor || 0);
+        tot.Jumlah_Tunai += (s.Jumlah_Tunai || 0);
+        tot.Jumlah_Tunai_Belum_Setor += (s.Jumlah_Tunai_Belum_Setor || 0);
+        tot.Jumlah_Transfer += (s.Jumlah_Transfer || 0);
+        tot.Jumlah_Tempo += (s.Jumlah_Tempo || 0);
+        tot.Total_Tunai += (s.Total_Tunai || 0);
+        tot.Uang_Tunai_Di_Supir += (s.Uang_Tunai_Di_Supir || 0);
+        tot.Total_Transfer += (s.Total_Transfer || 0);
+        tot.Total_Tempo += (s.Total_Tempo || 0);
+        tot.Total_Biaya_Isi_Air += (s.Total_Biaya_Isi_Air || 0);
+        tot.Biaya_Isi_Belum_Setor += (s.Biaya_Isi_Belum_Setor || 0);
+        tot.Total_Bensin_Potong_Setoran += (s.Total_Bensin_Potong_Setoran || 0);
+        tot.Total_Bensin_Kas_Bos += (s.Total_Bensin_Kas_Bos || 0);
+        tot.Bensin_Belum_Diperhitungkan += (s.Bensin_Belum_Diperhitungkan || 0);
+        tot.Total_Bagi_Hasil_Supir += (s.Total_Bagi_Hasil_Supir || 0);
+        tot.Bagi_Hasil_Belum_Diperhitungkan += (s.Bagi_Hasil_Belum_Diperhitungkan || 0);
+        tot.Uang_Makan_Otomatis += (s.Uang_Makan_Otomatis || 0);
+        tot.Uang_Makan_Belum_Diperhitungkan += (s.Uang_Makan_Belum_Diperhitungkan || 0);
+        tot.Total_Pendapatan_Supir += (s.Total_Pendapatan_Supir || 0);
+        tot.Pendapatan_Supir_Belum_Diperhitungkan += (s.Pendapatan_Supir_Belum_Diperhitungkan || 0);
+        tot.Sisa_Bersih_Setoran += (s.Sisa_Bersih_Setoran || 0);
+        tot.Nilai_Setoran_Harian_Penuh += (s.Nilai_Setoran_Harian_Penuh || 0);
+        tot.Total_Selisih_Per_Supir += (s.Bos_Bayar_Selisih || 0);
+      });
+      tot.Total_Bensin_Supir = tot.Total_Bensin_Potong_Setoran;
+      tot.Bos_Bayar_Selisih = tot.Sisa_Bersih_Setoran < 0 ? Math.abs(tot.Sisa_Bersih_Setoran) : 0;
+      return tot;
+    }
+
+    /** Ringkasan pembayaran per supir (pakai data backend terbaru bila tersedia, fallback hitung di browser). */
     function getSupirBayar_(s, ordersHarian) {
-      if (s && typeof s.Uang_Tunai_Di_Supir === 'number') return s;
-      var list = (ordersHarian || []).filter(function(o) { return (o.Supir || 'Tanpa Nama') === s.Supir; });
-      return Object.assign({}, s, hitungRingkasanPembayaranClient_(list));
+      if (s && typeof s.Total_Pendapatan_Supir === 'number' && typeof s.Total_Bensin_Potong_Setoran === 'number') {
+        return s;
+      }
+      var d = APP_STATE.dashboard;
+      var mk = (String((s && s.Supir) || '').trim() || 'Tanpa Nama').toLowerCase();
+      var listOrd = (ordersHarian || (d && d.ordersHarian) || []).filter(function(o) {
+        return (String(o.Supir || '').trim() || 'Tanpa Nama').toLowerCase() === mk;
+      });
+      var listExp = isNamedSupirClient_(s && s.Supir)
+        ? ((d && d.pengeluaranHarian) || []).filter(function(e) {
+            return isNamedSupirClient_(e.Supir) && String(e.Supir).trim().toLowerCase() === mk;
+          })
+        : [];
+      var tarif = getTarifUangMakanClient_(
+        s && s.Supir,
+        d && d.master ? d.master.supir : [],
+        d && typeof d.uangMakanDefault === 'number' ? d.uangMakanDefault : 20000
+      );
+      return Object.assign({}, s, hitungRingkasanSupirClient_(listOrd, listExp, tarif));
     }
 
     function getRingkasanHarian_(d) {
-      if (d && d.ringkasanPembayaranHarian) return d.ringkasanPembayaranHarian;
-      return hitungRingkasanPembayaranClient_((d && d.ordersHarian) || []);
+      if (d && d.ringkasanPembayaranHarian && typeof d.ringkasanPembayaranHarian.Total_Pendapatan_Supir === 'number') {
+        return d.ringkasanPembayaranHarian;
+      }
+      var perSup = ((d && d.setoranPerSupir) || []).map(function(s) {
+        return getSupirBayar_(s, d && d.ordersHarian);
+      });
+      return hitungRingkasanHarianTotalClient_(perSup);
     }
 
     function getMetodeBadgeHtml(o, large) {
@@ -2183,25 +2536,57 @@
       document.getElementById('toastBox').classList.add('hidden');
     }
 
+    function extractGoogleDriveFileId_(url) {
+      if (!url) return '';
+      var s = String(url).trim();
+      var m1 = s.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+      if (m1) return m1[1];
+      var m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (m2) return m2[1];
+      return '';
+    }
+
     function openPhotoModal(fotoSrc, titleText) {
       if (!fotoSrc) return;
       var modal = document.getElementById('photoModal');
       var img = document.getElementById('photoModalImg');
       var link = document.getElementById('photoModalExternalLink');
-      document.getElementById('photoModalTitle').textContent = titleText || 'Foto Bukti Pengantaran';
+      document.getElementById('photoModalTitle').textContent = titleText || 'Foto Bukti / Struk';
 
       if (fotoSrc.indexOf('data:image') === 0) {
+        img.onerror = null;
         img.src = fotoSrc;
         img.classList.remove('hidden');
         link.classList.add('hidden');
       } else {
-        img.classList.add('hidden');
+        var driveId = extractGoogleDriveFileId_(fotoSrc);
+        if (driveId) {
+          img.onerror = function() { img.classList.add('hidden'); };
+          img.src = 'https://drive.google.com/thumbnail?id=' + driveId + '&sz=w1000';
+          img.classList.remove('hidden');
+        } else {
+          img.classList.add('hidden');
+        }
         link.href = fotoSrc;
         link.classList.remove('hidden');
       }
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+    }
+
+    function openPhotoByExpId(idExp) {
+      if (!idExp) return;
+      var found = null;
+      if (APP_STATE.dashboard && APP_STATE.dashboard.pengeluaranHarian) {
+        found = APP_STATE.dashboard.pengeluaranHarian.find(function(e) { return e.ID_Pengeluaran === idExp; });
+      }
+      if (!found && APP_STATE.currentSupirRingkasan && APP_STATE.currentSupirRingkasan.Riwayat_Bensin) {
+        found = APP_STATE.currentSupirRingkasan.Riwayat_Bensin.find(function(e) { return e.ID_Pengeluaran === idExp; });
+      }
+      if (found && found.Foto_Struk) {
+        openPhotoModal(found.Foto_Struk, 'Foto Struk • ' + (found.ID_Pengeluaran || '') + ' (' + formatRp(found.Bensin || found.Total || 0) + ')');
+      }
     }
 
     function closePhotoModal() {
@@ -3124,57 +3509,102 @@
     }
 
     /**
-     * Kotak ringkasan uang harian (Tunai di Supir, Transfer ke Bos, Bagi Hasil, Sisa Bersih Setoran).
+     * Kotak ringkasan setoran harian lengkap (Tunai di Supir, Transfer ke Bos, (-) Biaya Isi Air,
+     * (-) Bensin Potong Setoran, (-) Pendapatan Supir [Bagi Hasil + Uang Makan], (=) Sisa Bersih Setoran ke Bos).
      * Dipakai di panel Setoran Admin (isLarge=false) dan Mode Bos (isLarge=true).
      */
     function buildPaymentSummaryHtml_(r, isLarge, titleText) {
       var sisa = r.Sisa_Bersih_Setoran || 0;
       var minus = sisa < 0;
+      var semuaSudah = Boolean(r.Semua_Sudah_Setor);
       var lbl = isLarge ? 'text-sm sm:text-base' : 'text-[11px]';
       var val = isLarge ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg';
       var sub = isLarge ? 'text-sm' : 'text-[11px]';
       var pad = isLarge ? 'p-4' : 'p-3';
 
-      var settledBagi = (r.Total_Bagi_Hasil_Supir || 0) - (r.Bagi_Hasil_Belum_Diperhitungkan || 0);
+      var biayaIsiTampil = semuaSudah ? (r.Total_Biaya_Isi_Air || 0) : (r.Biaya_Isi_Belum_Setor || 0);
+      var bensinTampil = semuaSudah ? (r.Total_Bensin_Potong_Setoran || 0) : (r.Bensin_Belum_Diperhitungkan || 0);
+      var bagiTampil = semuaSudah ? (r.Total_Bagi_Hasil_Supir || 0) : (r.Bagi_Hasil_Belum_Diperhitungkan || 0);
+      var makanTampil = semuaSudah ? (r.Uang_Makan_Otomatis || 0) : (r.Uang_Makan_Belum_Diperhitungkan || 0);
+      var pendapatanTampil = bagiTampil + makanTampil;
 
       var html = '<div class="rounded-2xl border-2 border-sky-200 bg-sky-50/50 ' + (isLarge ? 'p-5' : 'p-4') + ' space-y-3">' +
-        (titleText ? '<p class="font-extrabold text-sky-950 ' + (isLarge ? 'text-lg' : 'text-sm') + '">' + escapeHtml(titleText) + '</p>' : '') +
-        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">' +
+        (titleText ? '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<p class="font-extrabold text-sky-950 ' + (isLarge ? 'text-lg' : 'text-sm') + '">' + escapeHtml(titleText) + '</p>' +
+          (semuaSudah && (r.Ritase_Selesai || 0) > 0
+            ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold text-xs">✅ Semua Ritase Sudah Setor</span>'
+            : '') +
+        '</div>' : '') +
+        '<div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5">' +
           '<div class="bg-white rounded-xl border border-lime-200 ' + pad + '">' +
             '<span class="block font-bold text-slate-500 ' + lbl + '">💵 Uang Tunai di Supir</span>' +
             '<b class="block text-lime-800 ' + val + '">' + formatRp(r.Uang_Tunai_Di_Supir) + '</b>' +
-            '<span class="block text-slate-400 ' + sub + '">' + (r.Jumlah_Tunai || 0) + ' rit Tunai (belum disetor)</span>' +
+            '<span class="block text-slate-400 ' + sub + '">' +
+              (semuaSudah && (r.Total_Tunai || 0) > 0
+                ? ('Tunai ' + formatRp(r.Total_Tunai) + ' sudah disetor')
+                : ((r.Jumlah_Tunai_Belum_Setor !== undefined ? r.Jumlah_Tunai_Belum_Setor : (r.Jumlah_Tunai || 0)) + ' rit Tunai belum setor')) +
+            '</span>' +
           '</div>' +
           '<div class="bg-white rounded-xl border border-cyan-200 ' + pad + '">' +
             '<span class="block font-bold text-slate-500 ' + lbl + '">🏦 Total Transfer ke Bos</span>' +
             '<b class="block text-cyan-800 ' + val + '">' + formatRp(r.Total_Transfer) + '</b>' +
-            '<span class="block text-slate-400 ' + sub + '">' + (r.Jumlah_Transfer || 0) + ' rit Transfer</span>' +
+            '<span class="block text-slate-400 ' + sub + '">' + (r.Jumlah_Transfer || 0) + ' rit (langsung rek. Bos)</span>' +
+          '</div>' +
+          '<div class="bg-white rounded-xl border border-slate-200 ' + pad + '">' +
+            '<span class="block font-bold text-slate-500 ' + lbl + '">&minus; Biaya Isi Air</span>' +
+            '<b class="block text-slate-800 ' + val + '">&minus; ' + formatRp(biayaIsiTampil) + '</b>' +
+            '<span class="block text-slate-400 ' + sub + '">' + (semuaSudah ? 'Sudah diperhitungkan' : 'Potong tunai supir') + '</span>' +
+          '</div>' +
+          '<div class="bg-white rounded-xl border border-rose-200 ' + pad + '">' +
+            '<span class="block font-bold text-slate-500 ' + lbl + '">&minus; Bensin (Potong Setoran)</span>' +
+            '<b class="block text-rose-700 ' + val + '">&minus; ' + formatRp(bensinTampil) + '</b>' +
+            '<span class="block text-slate-400 ' + sub + '">' +
+              (semuaSudah ? 'Sudah diperhitungkan' : ((r.Total_Bensin_Kas_Bos || 0) > 0 ? ('+ Kas Bos ' + formatRp(r.Total_Bensin_Kas_Bos)) : 'Dari pengeluaran bensin supir')) +
+            '</span>' +
           '</div>' +
           '<div class="bg-white rounded-xl border border-amber-200 ' + pad + '">' +
-            '<span class="block font-bold text-slate-500 ' + lbl + '">👷 Total Bagi Hasil Supir</span>' +
-            '<b class="block text-amber-700 ' + val + '">' + formatRp(r.Total_Bagi_Hasil_Supir) + '</b>' +
-            '<span class="block text-slate-400 ' + sub + '">' + (r.Ritase_Selesai || 0) + ' rit selesai (cair hari ini)</span>' +
+            '<span class="block font-bold text-slate-500 ' + lbl + '">&minus; Total Pendapatan Supir</span>' +
+            '<b class="block text-amber-700 ' + val + '">&minus; ' + formatRp(pendapatanTampil) + '</b>' +
+            '<span class="block text-amber-900/80 font-semibold ' + sub + '">Bagi Hasil ' + formatRp(bagiTampil) + ' + Makan ' + formatRp(makanTampil) + '</span>' +
           '</div>' +
           '<div class="rounded-xl border-2 ' + (minus ? 'border-rose-300 bg-rose-50' : 'border-emerald-300 bg-emerald-50') + ' ' + pad + '">' +
-            '<span class="block font-extrabold text-slate-700 ' + lbl + '">✅ Sisa Bersih Setoran ke Bos</span>' +
+            '<span class="block font-extrabold text-slate-700 ' + lbl + '">= Sisa Bersih Setoran ke Bos</span>' +
             '<b class="block ' + (minus ? 'text-rose-700' : 'text-emerald-700') + ' ' + val + '">' + formatRp(sisa) + '</b>' +
-            '<span class="block text-slate-500 ' + sub + '">Tunai di Supir &minus; Bagi Hasil</span>' +
+            '<span class="block text-slate-500 ' + sub + '">' +
+              (semuaSudah ? 'Setoran hari ini selesai' : 'Tunai &minus; Air &minus; Bensin &minus; Hak Supir') +
+            '</span>' +
           '</div>' +
         '</div>';
 
       if (minus) {
         html += '<div class="rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold ' + (isLarge ? 'text-base p-3.5' : 'text-xs p-3') + '">' +
-          '⚠️ Uang tunai di supir lebih kecil dari bagi hasil. <b>Bos yang membayar selisih bagi hasil ke supir sebesar ' + formatRp(r.Bos_Bayar_Selisih) + '.</b>' +
+          '⚠️ Sisa Bersih Setoran bernilai minus. <b>Bos yang membayar kekurangan/selisih sebesar ' + formatRp(r.Bos_Bayar_Selisih) + ' ke supir.</b>' +
+        '</div>';
+      } else if ((r.Total_Selisih_Per_Supir || 0) > 0) {
+        html += '<div class="rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-bold ' + (isLarge ? 'text-base p-3.5' : 'text-xs p-3') + '">' +
+          'ℹ️ Terdapat supir dengan setoran minus yang perlu dibayar Bos sebesar <b>' + formatRp(r.Total_Selisih_Per_Supir) + '</b> (cek rincian kartu tiap supir di bawah).' +
         '</div>';
       }
-      if (settledBagi > 0) {
-        html += '<p class="text-slate-500 ' + sub + '">Catatan: bagi hasil ' + formatRp(settledBagi) + ' dari ritase yang sudah disetor tidak dihitung lagi di Sisa Bersih.</p>';
-      }
       if ((r.Total_Tempo || 0) > 0) {
-        html += '<p class="text-violet-800 font-semibold ' + sub + '">🗓️ Tempo hari ini: ' + formatRp(r.Total_Tempo) + ' (' + r.Jumlah_Tempo + ' rit) &mdash; belum ada uang masuk, lihat Daftar Piutang.</p>';
+        html += '<p class="text-violet-800 font-semibold ' + sub + '">🗓️ Tempo hari ini: ' + formatRp(r.Total_Tempo) + ' (' + r.Jumlah_Tempo + ' rit) &mdash; belum ada uang tunai masuk, lihat Daftar Piutang.</p>';
       }
       html += '</div>';
       return html;
+    }
+
+    function buildStrukButtonsInlineHtml_(riwayatBensin, small) {
+      var withPhoto = (riwayatBensin || []).filter(function(b) { return Boolean(b.Foto_Struk); });
+      if (!withPhoto.length) return '';
+      var cls = small
+        ? 'px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-bold'
+        : 'px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs sm:text-sm font-extrabold';
+      return '<div class="flex flex-wrap items-center gap-1.5 pt-1">' +
+        withPhoto.map(function(b, idx) {
+          return '<button type="button" onclick="openPhotoByExpId(\'' + escapeHtml(b.ID_Pengeluaran) + '\')" class="' + cls + '">' +
+            '🧾 Lihat Struk Bensin' + (withPhoto.length > 1 ? (' #' + (idx + 1)) : '') + ' (' + formatRp(b.Bensin) + ')' +
+          '</button>';
+        }).join('') +
+      '</div>';
     }
 
     function renderAdminSetoran() {
@@ -3195,36 +3625,61 @@
       var cardsHtml = '';
       d.setoranPerSupir.forEach(function(sRaw) {
         var s = getSupirBayar_(sRaw, d.ordersHarian);
-        var lunas = (s.Ritase_Belum_Setor || 0) === 0;
+        var semuaSudah = Boolean(s.Semua_Sudah_Setor);
+        var belumAdaSelesai = (s.Ritase_Selesai || 0) === 0 && !semuaSudah;
         var sisa = s.Sisa_Bersih_Setoran || 0;
         var minus = sisa < 0;
-        cardsHtml += '<div class="rounded-2xl border-2 ' + (lunas ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-amber-50/40') + ' p-4 space-y-3">' +
+
+        var biayaIsiRow = semuaSudah ? (s.Total_Biaya_Isi_Air || 0) : (s.Biaya_Isi_Belum_Setor || 0);
+        var bensinRow = semuaSudah ? (s.Total_Bensin_Potong_Setoran || 0) : (s.Bensin_Belum_Diperhitungkan || 0);
+        var bagiRow = semuaSudah ? (s.Total_Bagi_Hasil_Supir || 0) : (s.Bagi_Hasil_Belum_Diperhitungkan || 0);
+        var makanRow = semuaSudah ? (s.Uang_Makan_Otomatis || 0) : (s.Uang_Makan_Belum_Diperhitungkan || 0);
+        var pendapatanRow = bagiRow + makanRow;
+
+        var badgeHtml = semuaSudah
+          ? '<span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-extrabold">SUDAH SETOR</span>'
+          : (belumAdaSelesai
+              ? '<span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-xs font-extrabold">MENUNGGU SELESAI</span>'
+              : '<span class="px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-extrabold">BELUM SETOR</span>');
+
+        cardsHtml += '<div class="rounded-2xl border-2 ' + (semuaSudah ? 'border-emerald-300 bg-emerald-50/40' : 'border-amber-300 bg-amber-50/40') + ' p-4 space-y-3">' +
           '<div class="flex items-start justify-between gap-2">' +
             '<div>' +
               '<h4 class="font-extrabold text-slate-900 text-base">👤 ' + escapeHtml(s.Supir) + '</h4>' +
-              '<p class="text-xs text-slate-600">' + s.Jumlah_Order + ' Ritase (' + s.Order_Selesai + ' Selesai)</p>' +
+              '<p class="text-xs text-slate-600">' + (s.Jumlah_Order || 0) + ' Ritase (' + (s.Ritase_Selesai || 0) + ' Selesai' + (!semuaSudah && (s.Ritase_Belum_Setor || 0) > 0 ? ' • ' + s.Ritase_Belum_Setor + ' belum setor' : '') + ')</p>' +
             '</div>' +
-            (lunas
-              ? '<span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-xs font-extrabold">LUNAS SETOR</span>'
-              : '<span class="px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-extrabold">BELUM SETOR</span>') +
+            badgeHtml +
           '</div>' +
-          '<div class="grid grid-cols-3 gap-2 text-xs bg-white p-2.5 rounded-xl border border-slate-200">' +
-            '<div><span class="text-slate-400 block">💵 Tunai di Supir</span><b class="text-lime-800">' + formatRp(s.Uang_Tunai_Di_Supir) + '</b></div>' +
-            '<div><span class="text-slate-400 block">🏦 Transfer ke Bos</span><b class="text-cyan-800">' + formatRp(s.Total_Transfer) + '</b></div>' +
-            '<div><span class="text-slate-400 block">👷 Bagi Hasil</span><b class="text-amber-700">' + formatRp(s.Total_Bagi_Hasil_Supir) + '</b></div>' +
+          '<div class="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5 text-xs">' +
+            '<div class="flex justify-between gap-2"><span class="text-slate-600">💵 Uang Tunai di Supir</span><b class="text-lime-800">' + formatRp(s.Uang_Tunai_Di_Supir) + '</b></div>' +
+            (semuaSudah && (s.Total_Tunai || 0) > 0 ? '<div class="flex justify-between gap-2 text-[11px] text-slate-400"><span>(Tunai hari ini sudah disetor)</span><span>' + formatRp(s.Total_Tunai) + '</span></div>' : '') +
+            '<div class="flex justify-between gap-2"><span class="text-slate-500">🏦 Transfer langsung ke Bos</span><b class="text-cyan-800">' + formatRp(s.Total_Transfer) + '</b></div>' +
+            '<div class="border-t border-dashed border-slate-200 my-1"></div>' +
+            '<div class="flex justify-between gap-2"><span class="text-slate-600">(&minus;) Biaya Isi Air' + (semuaSudah ? ' (selesai)' : '') + '</span><b class="text-slate-800">&minus; ' + formatRp(biayaIsiRow) + '</b></div>' +
+            '<div class="flex justify-between gap-2"><span class="text-slate-600">(&minus;) Bensin (Potong Setoran)' + (semuaSudah ? ' (selesai)' : '') + '</span><b class="text-rose-700">&minus; ' + formatRp(bensinRow) + '</b></div>' +
+            '<div class="flex justify-between gap-2"><span class="text-slate-700 font-bold">(&minus;) Pendapatan Supir' + (semuaSudah ? ' (selesai)' : '') + '</span><b class="text-amber-700">&minus; ' + formatRp(pendapatanRow) + '</b></div>' +
+            '<div class="pl-3 text-[11px] text-amber-900/80 flex justify-between gap-2 bg-amber-50/70 rounded-lg px-2 py-1">' +
+              '<span>↳ Bagi Hasil ' + formatRp(bagiRow) + ' + Uang Makan ' + formatRp(makanRow) + '</span>' +
+              '<span class="font-bold">1x/hari</span>' +
+            '</div>' +
+            buildStrukButtonsInlineHtml_(s.Riwayat_Bensin, true) +
           '</div>' +
           ((s.Total_Tempo || 0) > 0 ? '<p class="text-[11px] font-semibold text-violet-800">🗓️ Tempo: ' + formatRp(s.Total_Tempo) + ' (' + s.Jumlah_Tempo + ' rit, belum dibayar pelanggan)</p>' : '') +
           '<div class="flex items-center justify-between pt-1 gap-2">' +
             '<div class="min-w-0">' +
-              '<span class="text-xs text-slate-500 block">Sisa Bersih Setoran ke Bos:</span>' +
-              '<span class="text-xl font-extrabold ' + (minus ? 'text-rose-700' : (lunas ? 'text-emerald-700' : 'text-slate-900')) + '">' + formatRp(sisa) + '</span>' +
+              '<span class="text-xs font-bold text-slate-600 block">(=) Sisa Bersih Setoran ke Bos:</span>' +
+              '<span class="text-xl font-extrabold ' + (minus ? 'text-rose-700' : (semuaSudah ? 'text-emerald-700' : 'text-slate-900')) + '">' + formatRp(sisa) + '</span>' +
               (minus
-                ? '<span class="text-[11px] font-bold text-rose-700 block">Bos membayar selisih bagi hasil ' + formatRp(s.Bos_Bayar_Selisih) + ' ke supir</span>'
-                : '<span class="text-[11px] text-slate-500 block">Tunai di Supir &minus; Bagi Hasil (' + (s.Ritase_Belum_Setor || 0) + ' rit belum setor)</span>') +
+                ? '<span class="text-[11px] font-bold text-rose-700 block">⚠️ Bos yang membayar selisih ' + formatRp(s.Bos_Bayar_Selisih) + ' ke supir</span>'
+                : (semuaSudah
+                    ? '<span class="text-[11px] text-emerald-700 font-semibold block">Semua setoran &amp; potongan bensin/makan selesai</span>'
+                    : '<span class="text-[11px] text-slate-500 block">Tunai &minus; Isi Air &minus; Bensin &minus; Pendapatan Supir</span>')) +
             '</div>' +
-            (!lunas
+            (!semuaSudah && (s.Jumlah_Order || 0) > 0
               ? '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Sudah Setor\')" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">✅ Terima Semua</button>'
-              : '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Belum Setor\')" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Batalkan</button>') +
+              : (semuaSudah && (s.Jumlah_Order || 0) > 0
+                  ? '<button onclick="markSupirSetoranAll(\'' + escapeHtml(s.Supir) + '\', \'Belum Setor\')" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold">Batalkan</button>'
+                  : '')) +
           '</div>' +
         '</div>';
       });
@@ -3379,6 +3834,36 @@
       absSup.innerHTML = absHtml || '<option value="">-- Belum ada Supir Tetap --</option>';
     }
 
+    function getSumberDanaBadgeHtml_(sumber, large) {
+      var norm = normalizeSumberDanaClient(sumber);
+      var size = large ? 'text-xs sm:text-sm px-3 py-1' : 'text-[11px] px-2 py-0.5';
+      if (norm === 'Kas Bos') {
+        return '<span class="inline-block rounded-md border bg-indigo-50 text-indigo-800 border-indigo-200 font-extrabold whitespace-nowrap ' + size + '">🏦 Kas Bos</span>';
+      }
+      return '<span class="inline-block rounded-md border bg-amber-50 text-amber-900 border-amber-300 font-extrabold whitespace-nowrap ' + size + '">💵 Potong Setoran</span>';
+    }
+
+    function handleAdminExpPhotoSelected(event) {
+      var file = event.target.files && event.target.files[0];
+      if (!file) return;
+      compressImageFileToDataUrl_(file, function(info) {
+        APP_STATE.pendingAdminExpPhoto = info.dataUrl;
+        document.getElementById('expFotoPreviewImg').src = info.dataUrl;
+        document.getElementById('expFotoInfoText').textContent =
+          '✅ Foto struk siap disimpan (' + info.width + 'x' + info.height + 'px • ~' + info.approxKb + ' KB)';
+        document.getElementById('expFotoPreviewBox').classList.remove('hidden');
+        document.getElementById('expClearFotoBtn').classList.remove('hidden');
+      });
+    }
+
+    function clearAdminExpPhoto() {
+      APP_STATE.pendingAdminExpPhoto = '';
+      var inp = document.getElementById('expFotoStrukInput');
+      if (inp) inp.value = '';
+      document.getElementById('expFotoPreviewBox').classList.add('hidden');
+      document.getElementById('expClearFotoBtn').classList.add('hidden');
+    }
+
     function handleSavePengeluaran(e) {
       e.preventDefault();
       var payload = {
@@ -3388,7 +3873,9 @@
         Bensin: Number(document.getElementById('expBensin').value || 0),
         Uang_Makan: Number(document.getElementById('expMakan').value || 0),
         Lainnya: Number(document.getElementById('expLainnya').value || 0),
-        Catatan: document.getElementById('expCatatan').value.trim()
+        Catatan: document.getElementById('expCatatan').value.trim(),
+        Sumber_Dana: normalizeSumberDanaClient(document.getElementById('expSumberDana').value),
+        fotoStruk: APP_STATE.pendingAdminExpPhoto || ''
       };
 
       showLoading('Menyimpan pengeluaran harian...');
@@ -3399,6 +3886,8 @@
           document.getElementById('expMakan').value = 0;
           document.getElementById('expLainnya').value = 0;
           document.getElementById('expCatatan').value = '';
+          document.getElementById('expSumberDana').value = 'Potong Setoran';
+          clearAdminExpPhoto();
           showToast('Pengeluaran harian berhasil dicatat!', 'success');
           reloadDashboardData();
         })
@@ -3411,22 +3900,37 @@
     function renderAdminPengeluaran() {
       var d = APP_STATE.dashboard;
       var list = d.pengeluaranHarian || [];
-      document.getElementById('expTotalBadge').textContent = 'Total: ' + formatRp(d.rekapHarian.Total_Pengeluaran);
+      var rh = d.rekapHarian || {};
+      var autoMakan = (typeof rh.Uang_Makan_Otomatis === 'number')
+        ? rh.Uang_Makan_Otomatis
+        : (getRingkasanHarian_(d).Uang_Makan_Otomatis || 0);
+
+      document.getElementById('expTotalBadge').textContent = 'Total Pengeluaran: ' + formatRp(rh.Total_Pengeluaran || 0);
+
+      var bannerEl = document.getElementById('adminAutoMakanBanner');
+      if (bannerEl) {
+        bannerEl.innerHTML = '🍱 <b>Uang Makan Otomatis Hari Ini: ' + formatRp(autoMakan) + '</b> ' +
+          '(otomatis dihitung 1x untuk tiap supir yang sudah menyelesaikan minimal 1 ritase hari ini, masuk Laporan &amp; Potong Setoran).';
+      }
 
       var tbody = document.getElementById('adminPengeluaranTableBody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 font-semibold">Belum ada pengeluaran dicatat pada tanggal ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400 font-semibold">Belum ada pengeluaran manual / bensin dicatat pada tanggal ini.</td></tr>';
         return;
       }
 
       var html = '';
       list.forEach(function(item) {
-        html += '<tr>' +
+        var strukBtn = item.Foto_Struk
+          ? '<button type="button" onclick="openPhotoByExpId(\'' + escapeHtml(item.ID_Pengeluaran) + '\')" class="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-extrabold">🧾 Lihat Struk</button>'
+          : '';
+        html += '<tr class="hover:bg-slate-50/70">' +
           '<td class="px-4 py-3"><div class="font-bold text-slate-800">' + escapeHtml(item.Armada) + '</div><div class="text-xs text-slate-500">' + escapeHtml(item.Supir || '-') + '</div></td>' +
-          '<td class="px-4 py-3 text-right font-semibold">' + formatRp(item.Bensin) + '</td>' +
-          '<td class="px-4 py-3 text-right font-semibold">' + formatRp(item.Uang_Makan) + '</td>' +
-          '<td class="px-4 py-3 text-right font-semibold">' + formatRp(item.Lainnya) + '</td>' +
-          '<td class="px-4 py-3 text-xs text-slate-600">' + escapeHtml(item.Catatan || '-') + '</td>' +
+          '<td class="px-3 py-3 text-center">' + getSumberDanaBadgeHtml_(item.Sumber_Dana, false) + '</td>' +
+          '<td class="px-3 py-3 text-right font-semibold">' + formatRp(item.Bensin) + '</td>' +
+          '<td class="px-3 py-3 text-right font-semibold">' + formatRp(item.Uang_Makan) + '</td>' +
+          '<td class="px-3 py-3 text-right font-semibold">' + formatRp(item.Lainnya) + '</td>' +
+          '<td class="px-4 py-3 text-xs text-slate-600"><div>' + escapeHtml(item.Catatan || '-') + '</div>' + strukBtn + '</td>' +
           '<td class="px-3 py-3 text-center"><button onclick="handleDeletePengeluaran(\'' + escapeHtml(item.ID_Pengeluaran) + '\')" class="text-rose-600 hover:text-rose-800 font-bold text-xs">Hapus</button></td>' +
         '</tr>';
       });
@@ -3844,7 +4348,9 @@
             APP_STATE.dashboard.rekapTahunan = res.rekapTahunan;
             APP_STATE.dashboard.rekapTidakMasukBulanan = res.rekapTidakMasukBulanan;
             if (res.ordersHarian) APP_STATE.dashboard.ordersHarian = res.ordersHarian;
+            if (res.pengeluaranHarian) APP_STATE.dashboard.pengeluaranHarian = res.pengeluaranHarian;
             if (res.setoranPerSupir) APP_STATE.dashboard.setoranPerSupir = res.setoranPerSupir;
+            if (res.ringkasanPembayaranHarian) APP_STATE.dashboard.ringkasanPembayaranHarian = res.ringkasanPembayaranHarian;
 
             renderReportSection('admin');
             renderBosView();
@@ -3863,6 +4369,9 @@
       var lainnyaInfo = rekap.Total_Pengeluaran_Lainnya > 0
         ? ' + Lainnya ' + formatRp(rekap.Total_Pengeluaran_Lainnya)
         : '';
+      var makanOtoInfo = (typeof rekap.Uang_Makan_Otomatis === 'number')
+        ? ('Total Hak Supir (+Makan): ' + formatRp((rekap.Total_Bagi_Hasil_Supir || 0) + rekap.Uang_Makan_Otomatis))
+        : 'Hak bagi hasil ritase supir';
 
       return '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">' +
         '<div class="rounded-2xl border border-sky-200 bg-sky-50 ' + pad + '">' +
@@ -3876,9 +4385,9 @@
           '<span class="text-xs sm:text-sm text-slate-500 mt-1 block">Biaya pengambilan di sumber</span>' +
         '</div>' +
         '<div class="rounded-2xl border border-amber-200 bg-amber-50 ' + pad + '">' +
-          '<span class="text-xs sm:text-sm font-extrabold uppercase text-amber-800 block">Total Bagi Hasil Supir</span>' +
+          '<span class="text-xs sm:text-sm font-extrabold uppercase text-amber-800 block">Bagi Hasil Ritase Supir</span>' +
           '<span class="' + valSize + ' font-extrabold text-amber-950 block mt-1">' + formatRp(rekap.Total_Bagi_Hasil_Supir) + '</span>' +
-          '<span class="text-xs sm:text-sm text-amber-800 mt-1 block">Hak bagi hasil supir</span>' +
+          '<span class="text-xs sm:text-sm text-amber-800 mt-1 block">' + escapeHtml(makanOtoInfo) + '</span>' +
         '</div>' +
         '<div class="rounded-2xl border border-rose-200 bg-rose-50 ' + pad + '">' +
           '<span class="text-xs sm:text-sm font-extrabold uppercase text-rose-800 block">Bensin &amp; Uang Makan</span>' +
@@ -3889,7 +4398,7 @@
       '<div class="rounded-3xl bg-gradient-to-r from-emerald-700 to-teal-700 text-white p-6 sm:p-7 shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">' +
         '<div>' +
           '<span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emerald-100">Laba Bersih Bos (' + escapeHtml(titleLabel) + ')</span>' +
-          '<p class="text-xs sm:text-base text-emerald-100 mt-1">Omzet &minus; Biaya Isi Air &minus; Bagi Hasil Supir &minus; Bensin &amp; Uang Makan</p>' +
+          '<p class="text-xs sm:text-base text-emerald-100 mt-1">Omzet &minus; Biaya Isi Air &minus; Bagi Hasil Supir &minus; Bensin &amp; Uang Makan (termasuk Makan Otomatis)</p>' +
         '</div>' +
         '<div class="' + labaSize + ' font-extrabold tracking-tight">' + formatRp(rekap.Laba_Bersih_Bos) + '</div>' +
       '</div>';
@@ -4027,7 +4536,7 @@
       var d = APP_STATE.dashboard;
       if (!d) return;
 
-      document.getElementById('bosDateSubtitle1').textContent = 'Tanggal: ' + d.filterDate + ' • Uang tunai, transfer, bagi hasil & sisa bersih setoran';
+      document.getElementById('bosDateSubtitle1').textContent = 'Tanggal: ' + d.filterDate + ' • Tunai − Isi Air − Bensin (Potong Setoran) − Pendapatan Supir';
 
       document.getElementById('bosSetoranSummary').innerHTML =
         buildPaymentSummaryHtml_(getRingkasanHarian_(d), true, 'Total Hari Ini (Semua Supir)');
@@ -4040,36 +4549,59 @@
         var sHtml = '';
         d.setoranPerSupir.forEach(function(sRaw) {
           var s = getSupirBayar_(sRaw, d.ordersHarian);
-          var lunas = (s.Ritase_Belum_Setor || 0) === 0;
+          var semuaSudah = Boolean(s.Semua_Sudah_Setor);
+          var belumAdaSelesai = (s.Ritase_Selesai || 0) === 0 && !semuaSudah;
           var sisa = s.Sisa_Bersih_Setoran || 0;
           var minus = sisa < 0;
-          sHtml += '<div class="rounded-2xl border-2 p-6 space-y-4 ' + (lunas ? 'border-emerald-400 bg-emerald-50/50' : 'border-amber-400 bg-amber-50/50') + '">' +
+
+          var biayaIsiRow = semuaSudah ? (s.Total_Biaya_Isi_Air || 0) : (s.Biaya_Isi_Belum_Setor || 0);
+          var bensinRow = semuaSudah ? (s.Total_Bensin_Potong_Setoran || 0) : (s.Bensin_Belum_Diperhitungkan || 0);
+          var bagiRow = semuaSudah ? (s.Total_Bagi_Hasil_Supir || 0) : (s.Bagi_Hasil_Belum_Diperhitungkan || 0);
+          var makanRow = semuaSudah ? (s.Uang_Makan_Otomatis || 0) : (s.Uang_Makan_Belum_Diperhitungkan || 0);
+          var pendapatanRow = bagiRow + makanRow;
+
+          var bosBadge = semuaSudah
+            ? '<span class="px-4 py-1.5 rounded-full text-sm font-extrabold bg-emerald-600 text-white">SUDAH SETOR</span>'
+            : (belumAdaSelesai
+                ? '<span class="px-4 py-1.5 rounded-full text-sm font-extrabold bg-slate-300 text-slate-800">BELUM SELESAI</span>'
+                : '<span class="px-4 py-1.5 rounded-full text-sm font-extrabold bg-rose-600 text-white">BELUM SETOR</span>');
+
+          sHtml += '<div class="rounded-2xl border-2 p-6 space-y-4 ' + (semuaSudah ? 'border-emerald-400 bg-emerald-50/50' : 'border-amber-400 bg-amber-50/50') + '">' +
             '<div class="flex items-center justify-between gap-3">' +
               '<div>' +
                 '<h4 class="text-xl sm:text-2xl font-extrabold text-slate-900">👤 ' + escapeHtml(s.Supir) + '</h4>' +
-                '<p class="text-base font-semibold text-slate-600">' + s.Jumlah_Order + ' Rit Jalan (' + s.Order_Selesai + ' Selesai)</p>' +
+                '<p class="text-base font-semibold text-slate-600">' + (s.Jumlah_Order || 0) + ' Rit Jalan (' + (s.Ritase_Selesai || 0) + ' Selesai)</p>' +
               '</div>' +
-              '<span class="px-4 py-1.5 rounded-full text-sm font-extrabold ' + (lunas ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') + '">' +
-                (lunas ? 'SUDAH SETOR' : 'BELUM SETOR') +
-              '</span>' +
+              bosBadge +
             '</div>' +
             '<div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2">' +
               '<div class="flex justify-between text-base"><span class="text-slate-600">💵 Uang Tunai di Supir:</span><b class="text-lime-800">' + formatRp(s.Uang_Tunai_Di_Supir) + '</b></div>' +
+              (semuaSudah && (s.Total_Tunai || 0) > 0 ? '<div class="flex justify-between text-sm text-slate-400"><span>(Tunai hari ini sudah disetor)</span><span>' + formatRp(s.Total_Tunai) + '</span></div>' : '') +
               '<div class="flex justify-between text-base"><span class="text-slate-600">🏦 Total Transfer ke Bos:</span><b class="text-cyan-800">' + formatRp(s.Total_Transfer) + '</b></div>' +
-              '<div class="flex justify-between text-base"><span class="text-slate-600">👷 Total Bagi Hasil Supir:</span><b class="text-amber-700">' + formatRp(s.Total_Bagi_Hasil_Supir) + '</b></div>' +
-              ((s.Total_Tempo || 0) > 0 ? '<div class="flex justify-between text-base"><span class="text-slate-600">🗓️ Tempo (belum dibayar):</span><b class="text-violet-800">' + formatRp(s.Total_Tempo) + '</b></div>' : '') +
-              '<div class="pt-2 border-t border-slate-200 flex justify-between items-baseline gap-2">' +
-                '<span class="font-extrabold text-slate-800 text-base">Sisa Bersih Setoran ke Bos:</span>' +
+              '<div class="border-t border-dashed border-slate-200 my-1"></div>' +
+              '<div class="flex justify-between text-base"><span class="text-slate-600">(&minus;) Biaya Isi Air:</span><b class="text-slate-800">&minus; ' + formatRp(biayaIsiRow) + '</b></div>' +
+              '<div class="flex justify-between text-base"><span class="text-slate-600">(&minus;) Bensin (Potong Setoran):</span><b class="text-rose-700">&minus; ' + formatRp(bensinRow) + '</b></div>' +
+              '<div class="flex justify-between text-base"><span class="text-slate-700 font-bold">(&minus;) Pendapatan Supir:</span><b class="text-amber-700">&minus; ' + formatRp(pendapatanRow) + '</b></div>' +
+              '<div class="bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2 text-sm text-amber-950 font-semibold flex flex-wrap justify-between gap-2">' +
+                '<span>Bagi Hasil Ritase: <b>' + formatRp(bagiRow) + '</b></span>' +
+                '<span>+ Uang Makan (1x): <b>' + formatRp(makanRow) + '</b></span>' +
+              '</div>' +
+              buildStrukButtonsInlineHtml_(s.Riwayat_Bensin, false) +
+              ((s.Total_Tempo || 0) > 0 ? '<div class="flex justify-between text-base pt-1"><span class="text-slate-600">🗓️ Tempo (belum dibayar):</span><b class="text-violet-800">' + formatRp(s.Total_Tempo) + '</b></div>' : '') +
+              '<div class="pt-2.5 border-t border-slate-200 flex justify-between items-baseline gap-2">' +
+                '<span class="font-extrabold text-slate-800 text-base">(=) Sisa Bersih Setoran ke Bos:</span>' +
                 '<span class="text-2xl sm:text-3xl font-extrabold ' + (minus ? 'text-rose-700' : 'text-emerald-700') + '">' + formatRp(sisa) + '</span>' +
               '</div>' +
               (minus
-                ? '<p class="text-sm sm:text-base font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">⚠️ Bos yang membayar selisih bagi hasil ke supir: ' + formatRp(s.Bos_Bayar_Selisih) + '</p>'
+                ? '<p class="text-sm sm:text-base font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">⚠️ Sisa setoran minus: Bos yang membayar selisih ke supir sebesar ' + formatRp(s.Bos_Bayar_Selisih) + '</p>'
                 : '') +
             '</div>' +
           '</div>';
         });
         setoranContainer.innerHTML = sHtml;
       }
+
+      renderBosPengeluaranList_();
 
       var ordList = d.ordersHarian || [];
       document.getElementById('bosOrderCountBadge').textContent = ordList.length + ' Order';
@@ -4111,6 +4643,61 @@
       }
 
       switchReportPeriod('bos', APP_STATE.reportPeriodBos, false);
+    }
+
+    function renderBosPengeluaranList_() {
+      var d = APP_STATE.dashboard;
+      var box = document.getElementById('bosPengeluaranList');
+      var badge = document.getElementById('bosPengeluaranTotalBadge');
+      if (!box || !badge || !d) return;
+
+      var rh = d.rekapHarian || {};
+      var autoMakan = (typeof rh.Uang_Makan_Otomatis === 'number')
+        ? rh.Uang_Makan_Otomatis
+        : (getRingkasanHarian_(d).Uang_Makan_Otomatis || 0);
+      var list = d.pengeluaranHarian || [];
+      badge.textContent = formatRp(rh.Total_Pengeluaran || 0);
+
+      var html = '<div class="rounded-2xl border border-amber-300 bg-amber-50/70 p-4 flex flex-wrap items-center justify-between gap-2">' +
+        '<div>' +
+          '<p class="font-extrabold text-amber-950 text-base sm:text-lg">🍱 Uang Makan Harian Otomatis</p>' +
+          '<p class="text-sm text-amber-900/80">Dihitung otomatis 1x per supir yang menyelesaikan minimal 1 pengantaran pada ' + escapeHtml(d.filterDate) + '</p>' +
+        '</div>' +
+        '<span class="text-xl sm:text-2xl font-extrabold text-amber-900">' + formatRp(autoMakan) + '</span>' +
+      '</div>';
+
+      if (!list.length) {
+        html += '<div class="p-6 rounded-2xl bg-slate-50 text-center text-slate-500 font-bold text-base">Belum ada catatan bensin / pengeluaran tambahan pada tanggal ' + escapeHtml(d.filterDate) + '.</div>';
+        box.innerHTML = html;
+        return;
+      }
+
+      list.forEach(function(item) {
+        var rincian = [];
+        if (item.Bensin > 0) rincian.push('Bensin: <b>' + formatRp(item.Bensin) + '</b>');
+        if (item.Uang_Makan > 0) rincian.push('Makan Tambahan: <b>' + formatRp(item.Uang_Makan) + '</b>');
+        if (item.Lainnya > 0) rincian.push('Lainnya: <b>' + formatRp(item.Lainnya) + '</b>');
+
+        html += '<div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">' +
+          '<div class="min-w-0 space-y-1">' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="text-lg font-extrabold text-slate-900">' + escapeHtml(item.Supir && item.Supir !== '-' ? item.Supir : 'Operasional Umum') + '</span>' +
+              '<span class="text-sm font-semibold text-slate-500">(' + escapeHtml(item.Armada || '-') + ')</span>' +
+              getSumberDanaBadgeHtml_(item.Sumber_Dana, true) +
+            '</div>' +
+            '<p class="text-base text-slate-700">' + (rincian.join('  •  ') || '-') + '</p>' +
+            (item.Catatan ? '<p class="text-sm text-slate-500">Catatan: ' + escapeHtml(item.Catatan) + '</p>' : '') +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-2.5 shrink-0">' +
+            (item.Foto_Struk
+              ? '<button type="button" onclick="openPhotoByExpId(\'' + escapeHtml(item.ID_Pengeluaran) + '\')" class="px-4 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-extrabold text-sm">🧾 Lihat Struk</button>'
+              : '') +
+            '<span class="text-xl font-extrabold text-rose-700">' + formatRp(item.Total || ((item.Bensin || 0) + (item.Uang_Makan || 0) + (item.Lainnya || 0))) + '</span>' +
+          '</div>' +
+        '</div>';
+      });
+
+      box.innerHTML = html;
     }
 
     /* ========================================================================
@@ -4173,10 +4760,15 @@
           }
 
           APP_STATE.currentSupirOrder = res.order;
+          APP_STATE.currentSupirRingkasan = res.ringkasanHariIni || buildFallbackSupirRingkasan_(res.order);
           APP_STATE.supirMetodeBayar = normalizeMetodeBayarClient(res.order.Metode_Bayar);
           APP_STATE.pendingCompressedPhoto = '';
+          APP_STATE.pendingSupirBensinPhoto = '';
           document.getElementById('supirFotoInput').value = '';
           document.getElementById('supirPhotoPreviewBox').classList.add('hidden');
+          var bFotoInp = document.getElementById('supirBensinFotoInput');
+          if (bFotoInp) bFotoInp.value = '';
+          document.getElementById('supirBensinPreviewBox').classList.add('hidden');
 
           renderSupirOrderView();
         })
@@ -4244,8 +4836,15 @@
 
       var rewardBox = document.getElementById('supirRewardBox');
       var rewardMetodeEl = document.getElementById('supirRewardMetode');
+      var rewardTotalEl = document.getElementById('supirRewardTotalHariIni');
+      var rk = APP_STATE.currentSupirRingkasan || buildFallbackSupirRingkasan_(o);
       if (o.Status === 'Selesai') {
         document.getElementById('supirRewardNominal').textContent = formatRp(o.Bagi_Hasil_Supir);
+        if (rewardTotalEl) {
+          rewardTotalEl.textContent =
+            '💰 Total Penghasilan Anda Hari Ini: ' + formatRp(rk.Total_Pendapatan_Supir) +
+            ' (Bagi Hasil ' + formatRp(rk.Total_Bagi_Hasil_Supir) + ' + Uang Makan ' + formatRp(rk.Uang_Makan_Otomatis) + ')';
+        }
         var metodeSelesai = getOrderMetode(o);
         var metodeInfo = {
           'Tunai': '💵 Pembayaran: TUNAI — uang diterima supir, disetor ke Admin/Bos.',
@@ -4259,6 +4858,8 @@
         rewardMetodeEl.classList.add('hidden');
         rewardBox.classList.add('hidden');
       }
+
+      renderSupirRingkasanCard_(o, rk);
 
       // Render 4 Tombol Status Berurutan + Validasi WAJIB Foto Bukti sebelum "Selesai"
       var sequence = ['Menunggu', 'Menuju Pengisian', 'Sedang Mengisi', 'Menuju Konsumen', 'Selesai'];
@@ -4357,14 +4958,150 @@
       renderSupirOrderView();
     }
 
+    function buildFallbackSupirRingkasan_(o) {
+      var isSelesai = o && o.Status === 'Selesai';
+      var bagi = isSelesai ? (Number(o.Bagi_Hasil_Supir) || 0) : 0;
+      var makan = isSelesai ? 20000 : 0;
+      return {
+        Tanggal: (o && o.Tanggal) || '',
+        Supir: (o && o.Supir) || '',
+        Jumlah_Order_Total: o ? 1 : 0,
+        Ritase_Selesai: isSelesai ? 1 : 0,
+        Ritase_Belum_Setor: isSelesai ? 1 : 0,
+        Semua_Sudah_Setor: false,
+        Uang_Tunai_Di_Supir: 0,
+        Total_Tunai_Hari_Ini: 0,
+        Total_Biaya_Isi_Air: 0,
+        Biaya_Isi_Belum_Setor: 0,
+        Total_Bensin_Supir: 0,
+        Bensin_Belum_Diperhitungkan: 0,
+        Total_Bagi_Hasil_Supir: bagi,
+        Bagi_Hasil_Belum_Diperhitungkan: bagi,
+        Tarif_Uang_Makan_Harian: 20000,
+        Uang_Makan_Otomatis: makan,
+        Uang_Makan_Belum_Diperhitungkan: makan,
+        Total_Pendapatan_Supir: bagi + makan,
+        Pendapatan_Supir_Belum_Diperhitungkan: bagi + makan,
+        Sisa_Bersih_Setoran: -(bagi + makan),
+        Bos_Bayar_Selisih: bagi + makan,
+        Riwayat_Bensin: []
+      };
+    }
+
+    function renderSupirRingkasanCard_(o, rk) {
+      var subEl = document.getElementById('supirRingkasanSubtitle');
+      var badgeEl = document.getElementById('supirRingkasanRitBadge');
+      var boxEl = document.getElementById('supirRingkasanContent');
+      var riwayatBox = document.getElementById('supirRiwayatBensinBox');
+      if (!boxEl || !rk) return;
+
+      var ritSelesai = rk.Ritase_Selesai || 0;
+      var totalOrd = rk.Jumlah_Order_Total || 1;
+      var semuaSudah = Boolean(rk.Semua_Sudah_Setor);
+      var sisa = rk.Sisa_Bersih_Setoran || 0;
+      var minus = sisa < 0;
+
+      if (subEl) subEl.textContent = (o.Supir || '-') + ' • Tanggal ' + (o.Tanggal || '-');
+      if (badgeEl) badgeEl.textContent = ritSelesai + ' / ' + totalOrd + ' Rit Selesai';
+
+      var biayaIsiPotong = semuaSudah ? (rk.Total_Biaya_Isi_Air || 0) : (rk.Biaya_Isi_Belum_Setor !== undefined ? rk.Biaya_Isi_Belum_Setor : (rk.Total_Biaya_Isi_Air || 0));
+      var bensinPotong = semuaSudah ? (rk.Total_Bensin_Supir || 0) : (rk.Bensin_Belum_Diperhitungkan !== undefined ? rk.Bensin_Belum_Diperhitungkan : (rk.Total_Bensin_Supir || 0));
+      var hakPotong = semuaSudah ? (rk.Total_Pendapatan_Supir || 0) : (rk.Pendapatan_Supir_Belum_Diperhitungkan !== undefined ? rk.Pendapatan_Supir_Belum_Diperhitungkan : (rk.Total_Pendapatan_Supir || 0));
+
+      var html =
+        '<div class="rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-300 p-4 space-y-2">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<span class="text-xs font-extrabold uppercase text-emerald-900">👷 Total Hak / Pendapatan Anda Hari Ini</span>' +
+            '<span class="text-[11px] font-bold text-emerald-800 bg-white/80 px-2 py-0.5 rounded-full border border-emerald-200">' + ritSelesai + ' rit selesai</span>' +
+          '</div>' +
+          '<p class="text-2xl sm:text-3xl font-extrabold text-emerald-800">' + formatRp(rk.Total_Pendapatan_Supir || 0) + '</p>' +
+          '<div class="grid grid-cols-2 gap-2 pt-1 text-xs">' +
+            '<div class="bg-white rounded-xl p-2.5 border border-emerald-200">' +
+              '<span class="text-slate-500 block text-[11px]">Bagi Hasil Ritase</span>' +
+              '<b class="text-slate-900 text-sm">' + formatRp(rk.Total_Bagi_Hasil_Supir || 0) + '</b>' +
+            '</div>' +
+            '<div class="bg-white rounded-xl p-2.5 border border-emerald-200">' +
+              '<span class="text-slate-500 block text-[11px]">Uang Makan (1x/hari)</span>' +
+              '<b class="text-slate-900 text-sm">' + formatRp(rk.Uang_Makan_Otomatis || 0) + '</b>' +
+            '</div>' +
+          '</div>' +
+          (ritSelesai === 0
+            ? '<p class="text-[11px] text-amber-800 font-semibold pt-0.5">ℹ️ Selesaikan minimal 1 pengantaran hari ini agar Uang Makan Harian (' + formatRp(rk.Tarif_Uang_Makan_Harian || 20000) + ') otomatis masuk.</p>'
+            : '') +
+        '</div>' +
+        '<div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2 text-xs sm:text-sm">' +
+          '<div class="flex items-center justify-between gap-2 pb-1 border-b border-slate-200">' +
+            '<span class="font-extrabold text-slate-800">Rincian Setoran Tunai ke Bos</span>' +
+            (semuaSudah
+              ? '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold uppercase">Sudah Setor</span>'
+              : '<span class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-extrabold uppercase">Belum Setor</span>') +
+          '</div>' +
+          '<div class="flex justify-between gap-2"><span class="text-slate-600">💵 Uang Tunai Diterima Supir</span><b class="text-lime-800">' + formatRp(rk.Uang_Tunai_Di_Supir || 0) + '</b></div>' +
+          (semuaSudah && (rk.Total_Tunai_Hari_Ini || 0) > 0
+            ? '<div class="flex justify-between gap-2 text-[11px] text-slate-400"><span>(Tunai hari ini sudah disetor)</span><span>' + formatRp(rk.Total_Tunai_Hari_Ini) + '</span></div>'
+            : '') +
+          '<div class="flex justify-between gap-2"><span class="text-slate-600">(&minus;) Biaya Beli / Isi Air</span><b class="text-slate-800">&minus; ' + formatRp(biayaIsiPotong) + '</b></div>' +
+          '<div class="flex justify-between gap-2"><span class="text-slate-600">(&minus;) Beli Bensin (Potong Setoran)</span><b class="text-rose-700">&minus; ' + formatRp(bensinPotong) + '</b></div>' +
+          '<div class="flex justify-between gap-2"><span class="text-slate-700 font-bold">(&minus;) Hak Supir (Bagi Hasil + Makan)</span><b class="text-amber-700">&minus; ' + formatRp(hakPotong) + '</b></div>' +
+          '<div class="pt-2 border-t border-slate-300 flex items-baseline justify-between gap-2">' +
+            '<span class="font-extrabold text-slate-900">(=) Sisa Wajib Setor ke Bos:</span>' +
+            '<span class="text-xl font-extrabold ' + (minus ? 'text-rose-700' : 'text-emerald-700') + '">' + formatRp(sisa) + '</span>' +
+          '</div>' +
+          (minus
+            ? '<div class="mt-1 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">' +
+                '💡 Uang tunai yang Anda pegang lebih kecil dari biaya &amp; hak Anda. <b>Bos yang membayar selisih ' + formatRp(rk.Bos_Bayar_Selisih || Math.abs(sisa)) + ' kepada Anda.</b>' +
+              '</div>'
+            : (semuaSudah && ritSelesai > 0
+                ? '<p class="text-[11px] font-bold text-emerald-700">✅ Seluruh setoran &amp; potongan hari ini sudah selesai diperhitungkan.</p>'
+                : '')) +
+        '</div>';
+
+      boxEl.innerHTML = html;
+
+      var riwayat = rk.Riwayat_Bensin || [];
+      if (riwayatBox) {
+        if (!riwayat.length) {
+          riwayatBox.classList.add('hidden');
+          riwayatBox.innerHTML = '';
+        } else {
+          var rHtml = '<p class="text-xs font-extrabold text-slate-700 pt-1">🧾 Riwayat Bensin Anda Hari Ini (' + riwayat.length + '):</p>';
+          riwayat.forEach(function(item) {
+            rHtml += '<div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">' +
+              '<div class="min-w-0">' +
+                '<span class="font-extrabold text-rose-700">⛽ ' + formatRp(item.Bensin) + '</span> ' +
+                getSumberDanaBadgeHtml_(item.Sumber_Dana, false) +
+              '</div>' +
+              (item.Foto_Struk
+                ? '<button type="button" onclick="openPhotoByExpId(\'' + escapeHtml(item.ID_Pengeluaran) + '\')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 font-extrabold text-xs">🧾 Lihat Struk</button>'
+                : '') +
+            '</div>';
+          });
+          riwayatBox.innerHTML = rHtml;
+          riwayatBox.classList.remove('hidden');
+        }
+      }
+    }
+
+    function toggleSupirBensinPanel(forceOpen) {
+      var panel = document.getElementById('supirBensinPanel');
+      var chev = document.getElementById('supirBensinChevron');
+      if (!panel) return;
+      var nextOpen = (typeof forceOpen === 'boolean') ? forceOpen : panel.classList.contains('hidden');
+      APP_STATE.supirBensinPanelOpen = nextOpen;
+      if (nextOpen) {
+        panel.classList.remove('hidden');
+        if (chev) chev.textContent = 'Tutup ▴';
+      } else {
+        panel.classList.add('hidden');
+        if (chev) chev.textContent = 'Buka ▾';
+      }
+    }
+
     /**
-     * Kompresi Foto Otomatis di Browser via HTML5 Canvas:
+     * Helper Kompresi Foto Otomatis di Browser via HTML5 Canvas:
      * Lebar maksimal 800px, format JPEG kualitas 0.6
      */
-    function handleSupirPhotoSelected(event) {
-      var file = event.target.files && event.target.files[0];
-      if (!file) return;
-
+    function compressImageFileToDataUrl_(file, callback) {
       var reader = new FileReader();
       reader.onload = function(ev) {
         var img = new Image();
@@ -4385,20 +5122,97 @@
           ctx.drawImage(img, 0, 0, targetW, targetH);
 
           var compressedDataUrl = canvas.toDataURL('image/jpeg', 0.6);
-          APP_STATE.pendingCompressedPhoto = compressedDataUrl;
-
           var approxKb = Math.round((compressedDataUrl.length * 3) / 4 / 1024);
-          document.getElementById('supirPhotoPreviewImg').src = compressedDataUrl;
-          document.getElementById('supirPhotoInfoText').textContent =
-            '✅ Foto terkompresi siap dikirim (' + targetW + 'x' + targetH + 'px • ~' + approxKb + ' KB)';
-          document.getElementById('supirPhotoPreviewBox').classList.remove('hidden');
-
-          // Segarkan tombol status agar tombol "4. Selesai" langsung terbuka bila sudah di tahap akhir
-          renderSupirOrderView();
+          callback({
+            dataUrl: compressedDataUrl,
+            width: targetW,
+            height: targetH,
+            approxKb: approxKb
+          });
         };
         img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
+    }
+
+    function handleSupirPhotoSelected(event) {
+      var file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      compressImageFileToDataUrl_(file, function(info) {
+        APP_STATE.pendingCompressedPhoto = info.dataUrl;
+        document.getElementById('supirPhotoPreviewImg').src = info.dataUrl;
+        document.getElementById('supirPhotoInfoText').textContent =
+          '✅ Foto terkompresi siap dikirim (' + info.width + 'x' + info.height + 'px • ~' + info.approxKb + ' KB)';
+        document.getElementById('supirPhotoPreviewBox').classList.remove('hidden');
+
+        // Segarkan tombol status agar tombol "4. Selesai" langsung terbuka bila sudah di tahap akhir
+        renderSupirOrderView();
+      });
+    }
+
+    function handleSupirBensinPhotoSelected(event) {
+      var file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      compressImageFileToDataUrl_(file, function(info) {
+        APP_STATE.pendingSupirBensinPhoto = info.dataUrl;
+        document.getElementById('supirBensinPreviewImg').src = info.dataUrl;
+        document.getElementById('supirBensinInfoText').textContent =
+          '✅ Foto struk siap dikirim (' + info.width + 'x' + info.height + 'px • ~' + info.approxKb + ' KB)';
+        document.getElementById('supirBensinPreviewBox').classList.remove('hidden');
+      });
+    }
+
+    function handleSaveBensinSupir(e) {
+      e.preventDefault();
+      var ord = APP_STATE.currentSupirOrder;
+      if (!ord || !ord.ID_Order) {
+        showToast('Order aktif tidak ditemukan.', 'error');
+        return;
+      }
+
+      var nominal = Number(document.getElementById('supirBensinNominal').value || 0);
+      if (nominal <= 0) {
+        showToast('Masukkan nominal bensin (Rp) yang valid.', 'error');
+        return;
+      }
+
+      if (!APP_STATE.pendingSupirBensinPhoto) {
+        showToast('Wajib ambil / pilih Foto Struk Nota Bensin!', 'error');
+        return;
+      }
+
+      showLoading('Menyimpan bensin & mengunggah foto struk...');
+      apiPost('saveBensinSupir', {
+        orderId: ord.ID_Order,
+        bensin: nominal,
+        fotoStruk: APP_STATE.pendingSupirBensinPhoto
+      })
+        .then(function(res) {
+          hideLoading();
+          if (res && res.success) {
+            if (res.order) APP_STATE.currentSupirOrder = res.order;
+            if (res.ringkasanHariIni) APP_STATE.currentSupirRingkasan = res.ringkasanHariIni;
+
+            document.getElementById('supirBensinNominal').value = '';
+            document.getElementById('supirBensinFotoInput').value = '';
+            document.getElementById('supirBensinPreviewBox').classList.add('hidden');
+            APP_STATE.pendingSupirBensinPhoto = '';
+            toggleSupirBensinPanel(false);
+
+            renderSupirOrderView();
+            showToast('Bensin ' + formatRp(nominal) + ' berhasil dicatat & memotong setoran!', 'success');
+
+            if (APP_STATE.dashboard && !APP_STATE.lockedDirectMode) {
+              reloadDashboardData();
+            }
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          showToast('Gagal menyimpan bensin: ' + err.message, 'error');
+        });
     }
 
     function handleSupirStepClick(nextStatus) {
@@ -4428,6 +5242,9 @@
           hideLoading();
           if (res && res.success) {
             APP_STATE.currentSupirOrder = res.order;
+            if (res.ringkasanHariIni) {
+              APP_STATE.currentSupirRingkasan = res.ringkasanHariIni;
+            }
             APP_STATE.pendingCompressedPhoto = '';
             document.getElementById('supirPhotoPreviewBox').classList.add('hidden');
             renderSupirOrderView();
