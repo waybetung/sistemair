@@ -271,6 +271,67 @@
     </div>
   </div>
 
+  <!-- Modal Pelunasan Piutang / Tempo (Pilih Tunai atau Transfer + Rekening Tujuan) -->
+  <div id="lunasModal" onclick="if(event.target===this)closeLunasModal()" class="fixed inset-0 bg-slate-900/75 z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden my-auto">
+      <div class="px-5 py-4 bg-violet-700 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base sm:text-lg">Konfirmasi Pelunasan Piutang</h3>
+          <p id="lunasModalSubtitle" class="text-xs text-violet-100">Pilih metode pelunasan pelanggan</p>
+        </div>
+        <button type="button" onclick="closeLunasModal()" class="text-white/80 hover:text-white text-2xl leading-none font-bold">&times;</button>
+      </div>
+      <form id="formMarkLunas" onsubmit="handleSubmitMarkLunas(event)" class="p-5 space-y-4">
+        <div class="rounded-xl bg-violet-50/70 border border-violet-200 p-3.5 flex items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase text-violet-700 block">Nominal Tagihan</span>
+            <span id="lunasPelangganLabel" class="text-xs font-bold text-slate-700 block mt-0.5">-</span>
+          </div>
+          <span id="lunasNominalDisplay" class="text-xl font-extrabold text-violet-900">Rp 0</span>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-extrabold text-slate-700 uppercase">Metode Pelunasan *</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              id="lunasBtnTunai"
+              onclick="selectLunasMetodePelunasan('Tunai')"
+              class="py-3 px-3 rounded-xl border-2 text-center font-extrabold text-xs sm:text-sm transition bg-violet-700 border-violet-700 text-white shadow-sm"
+            >
+              💵 Tunai
+              <span class="block text-[10px] font-semibold opacity-85">Dibayar tunai ke Admin/Bos</span>
+            </button>
+            <button
+              type="button"
+              id="lunasBtnTransfer"
+              onclick="selectLunasMetodePelunasan('Transfer')"
+              class="py-3 px-3 rounded-xl border-2 text-center font-extrabold text-xs sm:text-sm transition bg-white border-slate-200 text-slate-700 hover:border-violet-300"
+            >
+              🏦 Transfer
+              <span class="block text-[10px] font-semibold opacity-85">Masuk rekening bank/QRIS</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="lunasRekeningBox" class="hidden space-y-1.5 bg-cyan-50/70 border border-cyan-200 rounded-xl p-3.5">
+          <label for="lunasRekeningTujuan" class="block text-xs font-extrabold text-cyan-950 uppercase">Rekening Tujuan Transfer *</label>
+          <select id="lunasRekeningTujuan" class="w-full border border-cyan-300 rounded-xl px-3 py-2.5 text-sm font-extrabold bg-white text-cyan-950">
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" onclick="closeLunasModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold">
+            Batal
+          </button>
+          <button type="submit" class="flex-1 py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs sm:text-sm shadow transition">
+            ✅ Simpan Status Lunas
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ========================================================================
        LAYAR KUNCI PIN KEAMANAN (ADMIN & BOS)
        ======================================================================== -->
@@ -671,6 +732,11 @@
                 <option value="Transfer">🏦 Transfer (langsung ke rekening Bos)</option>
                 <option value="Tempo">🗓️ Tempo (bayar belakangan / piutang)</option>
               </select>
+              <div id="ordRekeningTujuanBox" class="hidden space-y-1 pt-1">
+                <label for="ordRekeningTujuan" class="block text-[11px] font-extrabold text-cyan-900 uppercase">Pilih Rekening Tujuan Transfer *</label>
+                <select id="ordRekeningTujuan" class="w-full border border-cyan-400 rounded-xl px-3 py-2 text-sm font-extrabold bg-cyan-50/70 text-cyan-950">
+                </select>
+              </div>
               <p id="ordMetodeBayarHint" class="text-[11px] text-violet-900/80">Status pembayaran otomatis: <b>Lunas</b>. Uang tunai dipegang supir dan masuk hitungan setoran.</p>
             </div>
 
@@ -725,14 +791,24 @@
 
         <!-- KOLOM KANAN: DAFTAR ORDER HARI INI -->
         <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
             <div>
               <h2 class="font-extrabold text-slate-800 text-base sm:text-lg">Daftar Order Pengantaran</h2>
               <p id="orderListDateLabel" class="text-xs text-slate-500">Memuat daftar order...</p>
             </div>
-            <span id="orderCountBadge" class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 font-extrabold text-xs">
-              0 Order
-            </span>
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                id="adminOrderPaymentFilter"
+                onchange="onOrderPaymentFilterChange('admin')"
+                aria-label="Filter Pembayaran / Rekening"
+                class="border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-700 bg-slate-50 hover:bg-white focus:border-sky-600 outline-none"
+              >
+                <option value="ALL">Semua Pembayaran</option>
+              </select>
+              <span id="orderCountBadge" class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 font-extrabold text-xs">
+                0 Order
+              </span>
+            </div>
           </div>
 
           <div id="adminOrdersContainer" class="divide-y divide-slate-200"></div>
@@ -784,10 +860,15 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">Metode Pembayaran</label>
-            <select id="tmbMetodeBayar" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-white">
+            <select id="tmbMetodeBayar" onchange="onTambahanMetodeBayarChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-white">
               <option value="Tunai" selected>💵 Tunai (diterima supir, masuk setoran)</option>
               <option value="Transfer">🏦 Transfer (langsung ke rekening Bos)</option>
               <option value="Tempo">🗓️ Tempo (masuk Daftar Piutang)</option>
+            </select>
+          </div>
+          <div id="tmbRekeningTujuanBox" class="hidden space-y-1 bg-cyan-50/70 border border-cyan-200 rounded-xl p-3">
+            <label for="tmbRekeningTujuan" class="block text-[11px] font-extrabold text-cyan-950 uppercase">Pilih Rekening Tujuan Transfer *</label>
+            <select id="tmbRekeningTujuan" class="w-full border border-cyan-300 rounded-xl px-3 py-2 text-sm font-extrabold bg-white text-cyan-950">
             </select>
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow transition">
@@ -1240,9 +1321,19 @@
 
     <!-- BAGIAN 2 BOS: PANTAUAN STATUS ORDER HARIAN -->
     <section class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-7 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
         <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">2. Pantauan Status Order Pengantaran</h3>
-        <span id="bosOrderCountBadge" class="px-4 py-1.5 rounded-full bg-sky-100 text-sky-900 font-extrabold text-base">0 Order</span>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select
+            id="bosOrderPaymentFilter"
+            onchange="onOrderPaymentFilterChange('bos')"
+            aria-label="Filter Pembayaran / Rekening Bos"
+            class="border-2 border-slate-300 rounded-xl px-3.5 py-1.5 text-sm sm:text-base font-extrabold text-slate-800 bg-slate-50 hover:bg-white focus:border-sky-700 outline-none"
+          >
+            <option value="ALL">Semua Pembayaran</option>
+          </select>
+          <span id="bosOrderCountBadge" class="px-4 py-1.5 rounded-full bg-sky-100 text-sky-900 font-extrabold text-base">0 Order</span>
+        </div>
       </div>
       <div id="bosOrdersList" class="space-y-4"></div>
     </section>
@@ -1712,6 +1803,9 @@
       logoSrc: './logo.png'
     };
 
+    const DEFAULT_DAFTAR_REKENING = ['BCA', 'BRI', 'Mandiri', 'QRIS'];
+    const LABEL_REKENING_BELUM_DIPILIH = 'Lainnya / Belum Dipilih';
+
     const IS_API_CONFIGURED = Boolean(
       API_URL &&
       API_URL !== "TEMPEL_URL_APPS_SCRIPT_DISINI" &&
@@ -1734,7 +1828,12 @@
       initialOrderId: '',
       dashboard: null,
       supirDashboard: null,
+      daftarRekening: DEFAULT_DAFTAR_REKENING.slice(),
+      orderPaymentFilterAdmin: 'ALL',
+      orderPaymentFilterBos: 'ALL',
       activeConfirmSetoran: null,
+      activeLunasTarget: null,
+      lunasMetodePelunasan: 'Tunai',
       isNewCustomerMode: false,
       manualBagiHasilEdited: false,
       activePelangganCoords: null, // { lat, lng } hasil ekstraksi Link Google Maps
@@ -1744,6 +1843,7 @@
       currentSupirOrder: null,
       currentSupirRingkasan: null,
       supirMetodeBayar: '',
+      supirRekeningTujuan: '',
       pendingCompressedPhoto: '',
       pendingSupirBensinPhoto: '',
       pendingAdminExpPhoto: '',
@@ -2078,6 +2178,7 @@
       return {
         today: today,
         uangMakanDefault: 20000,
+        daftarRekening: DEFAULT_DAFTAR_REKENING.slice(),
         pelanggan: [
           {
             ID_Pelanggan: 'PLG-001',
@@ -2151,13 +2252,14 @@
         var expSList = db.pengeluaran.filter(function(e) { return e.Tanggal === tglS && isNamedSupirClient_(e.Supir) && String(e.Supir).trim().toLowerCase() === supLw; });
         var tmbSList = db.pemasukanTambahan.filter(function(t) { return t.Tanggal === tglS && isNamedSupirClient_(t.Supir) && String(t.Supir).trim().toLowerCase() === supLw; });
         var trf = getTarifUangMakanClient_(supNm, db.supir, db.uangMakanDefault);
-        var rkD = hitungRingkasanSupirClient_(ordSList, expSList, trf, tmbSList);
+        var rkD = hitungRingkasanSupirClient_(ordSList, expSList, trf, tmbSList, db.daftarRekening);
         return {
           success: true,
           today: db.today,
           tanggal: tglS,
           supirName: supNm,
           defaultArmada: 'Gran Max 01',
+          daftarRekening: db.daftarRekening.slice(),
           ordersHariIni: ordSList,
           pemasukanTambahanHariIni: tmbSList,
           ringkasanHariIni: Object.assign({ Tanggal: tglS, Supir: supNm, Pemasukan_Tambahan: tmbSList }, rkD)
@@ -2244,7 +2346,8 @@
           Status_Setoran: 'Belum Setor',
           Metode_Bayar: normalizeMetodeBayarClient(data.Metode_Bayar),
           Status_Lunas: statusLunasFromMetode(data.Metode_Bayar),
-          Satu_Pengisian: normalizeSatuPengisianClient(data.Satu_Pengisian)
+          Satu_Pengisian: normalizeSatuPengisianClient(data.Satu_Pengisian),
+          Rekening_Tujuan: sanitizeRekeningTujuanClient_(data.Metode_Bayar, data.Rekening_Tujuan || data.rekeningTujuan)
         };
         db.orders.push(created);
         return { success: true, order: created };
@@ -2253,6 +2356,7 @@
         var idT = 'TMB-' + (data.Tanggal || db.today).replace(/\-/g, '') + '-0' + (db.pemasukanTambahan.length + 1);
         var nomT = Number(data.Nominal_Total || 0);
         var bhT = Number(data.Bagi_Hasil_Supir || 0);
+        var mtT = normalizeMetodeBayarClient(data.Metode_Bayar);
         var tItem = {
           ID_Tambahan: idT,
           Tanggal: data.Tanggal || db.today,
@@ -2262,9 +2366,10 @@
           Nominal_Total: nomT,
           Bagi_Hasil_Supir: bhT,
           Bagian_Bos: nomT - bhT,
-          Metode_Bayar: normalizeMetodeBayarClient(data.Metode_Bayar),
-          Status_Lunas: statusLunasFromMetode(data.Metode_Bayar),
-          Status_Setoran: 'Belum Setor'
+          Metode_Bayar: mtT,
+          Status_Lunas: statusLunasFromMetode(mtT),
+          Status_Setoran: 'Belum Setor',
+          Rekening_Tujuan: sanitizeRekeningTujuanClient_(mtT, data.Rekening_Tujuan || data.rekeningTujuan)
         };
         db.pemasukanTambahan.push(tItem);
         return { success: true, ID_Tambahan: idT, tambahan: tItem };
@@ -2277,7 +2382,15 @@
         var lTmb = db.pemasukanTambahan.find(function(x) { return x.ID_Tambahan === (data.idTambahan || data.orderId); });
         if (!lTmb) return { success: false, message: 'Data tambahan tidak ditemukan.' };
         lTmb.Status_Lunas = data.statusLunas === 'Belum Lunas' ? 'Belum Lunas' : 'Lunas';
-        return { success: true, idTambahan: lTmb.ID_Tambahan, statusLunas: lTmb.Status_Lunas };
+        if (lTmb.Status_Lunas === 'Lunas' && data.metodePelunasan) {
+          if (normalizeMetodeBayarClient(data.metodePelunasan) === 'Transfer') {
+            lTmb.Metode_Bayar = 'Transfer';
+            lTmb.Rekening_Tujuan = sanitizeRekeningTujuanClient_('Transfer', data.rekeningTujuan || data.Rekening_Tujuan);
+          } else {
+            lTmb.Rekening_Tujuan = '';
+          }
+        }
+        return { success: true, idTambahan: lTmb.ID_Tambahan, statusLunas: lTmb.Status_Lunas, metodeBayar: lTmb.Metode_Bayar, rekeningTujuan: lTmb.Rekening_Tujuan || '' };
       }
       if (action === 'getTrackingOrder') {
         var tid = String(data.orderId || '').trim().toLowerCase();
@@ -2299,7 +2412,15 @@
         var lOrd = db.orders.find(function(x) { return x.ID_Order === data.orderId; });
         if (!lOrd) return { success: false, message: 'Order tidak ditemukan.' };
         lOrd.Status_Lunas = data.statusLunas === 'Belum Lunas' ? 'Belum Lunas' : 'Lunas';
-        return { success: true, orderId: lOrd.ID_Order, statusLunas: lOrd.Status_Lunas };
+        if (lOrd.Status_Lunas === 'Lunas' && data.metodePelunasan) {
+          if (normalizeMetodeBayarClient(data.metodePelunasan) === 'Transfer') {
+            lOrd.Metode_Bayar = 'Transfer';
+            lOrd.Rekening_Tujuan = sanitizeRekeningTujuanClient_('Transfer', data.rekeningTujuan || data.Rekening_Tujuan);
+          } else {
+            lOrd.Rekening_Tujuan = '';
+          }
+        }
+        return { success: true, orderId: lOrd.ID_Order, statusLunas: lOrd.Status_Lunas, metodeBayar: lOrd.Metode_Bayar, rekeningTujuan: lOrd.Rekening_Tujuan || '' };
       }
       if (action === 'getOrderForSupir') {
         var oid = String(data.orderId || '').trim().toLowerCase();
@@ -2318,9 +2439,10 @@
           return t.Tanggal === found.Tanggal && isNamedSupirClient_(t.Supir) && String(t.Supir).trim().toLowerCase() === supLower;
         });
         var tarifM = getTarifUangMakanClient_(found.Supir, db.supir, db.uangMakanDefault);
-        var rkSup = hitungRingkasanSupirClient_(ordSupDay, expSupDay, tarifM, tmbSupDay);
+        var rkSup = hitungRingkasanSupirClient_(ordSupDay, expSupDay, tarifM, tmbSupDay, db.daftarRekening);
         return {
           success: true,
+          daftarRekening: db.daftarRekening.slice(),
           order: Object.assign({}, found, { Maps_Sumber: smb.Maps_Url || '' }),
           ringkasanHariIni: Object.assign({ Tanggal: found.Tanggal, Supir: found.Supir, Pemasukan_Tambahan: tmbSupDay }, rkSup)
         };
@@ -2374,6 +2496,9 @@
             if (data.metodeBayar) {
               ord.Metode_Bayar = normalizeMetodeBayarClient(data.metodeBayar);
               ord.Status_Lunas = statusLunasFromMetode(ord.Metode_Bayar);
+            }
+            if (data.rekeningTujuan !== undefined || data.Rekening_Tujuan !== undefined || ord.Metode_Bayar !== 'Transfer') {
+              ord.Rekening_Tujuan = sanitizeRekeningTujuanClient_(ord.Metode_Bayar, data.rekeningTujuan || data.Rekening_Tujuan);
             }
           }
         }
@@ -2488,7 +2613,8 @@
             Total_Bagian_Bos_Sebelum_Bensin: bb,
             Total_Bensin: ben, Total_Uang_Makan: totMak, Total_Bensin_Dan_Makan: ben + totMak,
             Total_Pengeluaran_Lainnya: lai, Total_Pengeluaran: totExp,
-            Laba_Bersih_Bos: omz - isi - bh - totExp
+            Laba_Bersih_Bos: omz - isi - bh - totExp,
+            Rincian_Transfer_Per_Rekening: hitungRincianTransferClient_(oa, ta || [], db.daftarRekening)
           };
         }
 
@@ -2554,7 +2680,7 @@
           var expS = isNamedSupirClient_(st.Supir) ? expDay.filter(function(e) { return isNamedSupirClient_(e.Supir) && String(e.Supir).trim().toLowerCase() === mk; }) : [];
           var tmbS = isNamedSupirClient_(st.Supir) ? tmbDay.filter(function(t) { return isNamedSupirClient_(t.Supir) && String(t.Supir).trim().toLowerCase() === mk; }) : [];
           var tarif = getTarifUangMakanClient_(st.Supir, db.supir, db.uangMakanDefault);
-          return Object.assign(st, hitungRingkasanSupirClient_(ordS, expS, tarif, tmbS));
+          return Object.assign(st, hitungRingkasanSupirClient_(ordS, expS, tarif, tmbS, db.daftarRekening));
         });
         var piutangMock = db.orders.filter(function(o) { return o.Status_Lunas === 'Belum Lunas'; }).map(function(o) {
           var plgM = db.pelanggan.find(function(p) { return p.Nama === o.Pelanggan; }) || {};
@@ -2590,6 +2716,7 @@
           filterMonth: fMonth,
           filterYear: fYear,
           uangMakanDefault: db.uangMakanDefault,
+          daftarRekening: db.daftarRekening.slice(),
           master: { pelanggan: db.pelanggan, supir: db.supir, armada: db.armada, sumberAir: db.sumberAir },
           ordersHarian: ordDay.slice().reverse(),
           pemasukanTambahanHarian: tmbDay.slice().reverse(),
@@ -2598,7 +2725,7 @@
           absensiHarian: absMon.slice().reverse(),
           absensiBulanan: absMon.slice().reverse(),
           setoranPerSupir: setoranListMock,
-          ringkasanPembayaranHarian: hitungRingkasanHarianTotalClient_(setoranListMock),
+          ringkasanPembayaranHarian: hitungRingkasanHarianTotalClient_(setoranListMock, ordDay, tmbDay, db.daftarRekening),
           daftarPiutang: piutangMock,
           totalPiutang: piutangMock.reduce(function(a, p) { return a + p.Harga_Jual; }, 0),
           rekapHarian: calc(ordDay, expDay, tmbDay),
@@ -2678,10 +2805,191 @@
       return '<span class="inline-block rounded-md border bg-amber-100 text-amber-950 border-amber-300 font-extrabold whitespace-nowrap ' + size + '">🔄 1x Isi / Lanjutan</span>';
     }
 
+    function getDaftarRekeningClient_() {
+      if (APP_STATE.dashboard && Array.isArray(APP_STATE.dashboard.daftarRekening) && APP_STATE.dashboard.daftarRekening.length) {
+        return APP_STATE.dashboard.daftarRekening;
+      }
+      if (Array.isArray(APP_STATE.daftarRekening) && APP_STATE.daftarRekening.length) {
+        return APP_STATE.daftarRekening;
+      }
+      return DEFAULT_DAFTAR_REKENING;
+    }
+
+    function sanitizeRekeningTujuanClient_(metodeBayar, rawRekening) {
+      if (normalizeMetodeBayarClient(metodeBayar) !== 'Transfer') return '';
+      return String(rawRekening || '').trim();
+    }
+
+    function getOrderRekeningTujuan(o) {
+      if (!o || getOrderMetode(o) !== 'Transfer') return '';
+      return String(o.Rekening_Tujuan || '').trim();
+    }
+
+    function resolveRekeningGroupClient_(rawRekening, daftarRekening) {
+      var clean = String(rawRekening || '').trim();
+      if (!clean) return LABEL_REKENING_BELUM_DIPILIH;
+      var list = Array.isArray(daftarRekening) && daftarRekening.length ? daftarRekening : getDaftarRekeningClient_();
+      var lower = clean.toLowerCase();
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i] || '').trim().toLowerCase() === lower) {
+          return String(list[i]).trim();
+        }
+      }
+      return clean;
+    }
+
+    function hitungRincianTransferClient_(ordersArr, tambahanArr, daftarRekening) {
+      var listRek = Array.isArray(daftarRekening) && daftarRekening.length ? daftarRekening : getDaftarRekeningClient_();
+      var buckets = {};
+      var extraKeys = [];
+
+      function addTx(rawRek, nom) {
+        var grp = resolveRekeningGroupClient_(rawRek, listRek);
+        var k = grp.toLowerCase();
+        if (!buckets[k]) {
+          buckets[k] = { Rekening: grp, Jumlah_Transaksi: 0, Total_Nominal: 0 };
+          extraKeys.push(k);
+        }
+        buckets[k].Jumlah_Transaksi += 1;
+        buckets[k].Total_Nominal += (Number(nom) || 0);
+      }
+
+      (ordersArr || []).forEach(function(o) {
+        if (o.Status !== 'Selesai') return;
+        if (getOrderMetode(o) !== 'Transfer') return;
+        addTx(o.Rekening_Tujuan, o.Harga_Jual);
+      });
+
+      (tambahanArr || []).forEach(function(t) {
+        if (getOrderMetode(t) !== 'Transfer') return;
+        addTx(t.Rekening_Tujuan, t.Nominal_Total);
+      });
+
+      var out = [];
+      var emitted = {};
+      var emptyKey = LABEL_REKENING_BELUM_DIPILIH.toLowerCase();
+
+      listRek.forEach(function(rk) {
+        var k = String(rk || '').trim().toLowerCase();
+        if (k && buckets[k] && !emitted[k]) {
+          emitted[k] = true;
+          out.push(buckets[k]);
+        }
+      });
+      extraKeys.forEach(function(k) {
+        if (k !== emptyKey && buckets[k] && !emitted[k]) {
+          emitted[k] = true;
+          out.push(buckets[k]);
+        }
+      });
+      if (buckets[emptyKey] && !emitted[emptyKey]) {
+        out.push(buckets[emptyKey]);
+      }
+      return out;
+    }
+
+    function populateRekeningControls_() {
+      var listRek = getDaftarRekeningClient_();
+      var selectIds = ['ordRekeningTujuan', 'tmbRekeningTujuan', 'lunasRekeningTujuan'];
+      selectIds.forEach(function(id) {
+        var sel = document.getElementById(id);
+        if (!sel) return;
+        var prev = sel.value;
+        var opts = '';
+        listRek.forEach(function(rk) {
+          opts += '<option value="' + escapeHtml(rk) + '">🏦 ' + escapeHtml(rk) + '</option>';
+        });
+        sel.innerHTML = opts;
+        if (prev && listRek.some(function(rk) { return rk === prev; })) {
+          sel.value = prev;
+        } else if (listRek.length > 0) {
+          sel.value = listRek[0];
+        }
+      });
+
+      // Kumpulkan juga rekening kustom / kosong yang mungkin ada pada order hari ini agar filter tetap mencakup data lama
+      var d = APP_STATE.dashboard;
+      var orders = (d && d.ordersHarian) || [];
+      var hasEmptyTransfer = false;
+      var extraRek = [];
+      var knownLower = {};
+      listRek.forEach(function(rk) { knownLower[String(rk).toLowerCase()] = true; });
+      orders.forEach(function(o) {
+        if (getOrderMetode(o) !== 'Transfer') return;
+        var rk = getOrderRekeningTujuan(o);
+        if (!rk) {
+          hasEmptyTransfer = true;
+        } else if (!knownLower[rk.toLowerCase()]) {
+          knownLower[rk.toLowerCase()] = true;
+          extraRek.push(rk);
+        }
+      });
+
+      var filterTargets = [
+        { id: 'adminOrderPaymentFilter', stateKey: 'orderPaymentFilterAdmin' },
+        { id: 'bosOrderPaymentFilter', stateKey: 'orderPaymentFilterBos' }
+      ];
+      filterTargets.forEach(function(ft) {
+        var fSel = document.getElementById(ft.id);
+        if (!fSel) return;
+        var curVal = APP_STATE[ft.stateKey] || fSel.value || 'ALL';
+        var validValues = ['ALL', 'TUNAI', 'TEMPO', 'TRANSFER_ALL'];
+        var fHtml =
+          '<option value="ALL">Semua Pembayaran</option>' +
+          '<option value="TUNAI">💵 Tunai</option>' +
+          '<option value="TEMPO">🗓️ Tempo</option>' +
+          '<option value="TRANSFER_ALL">🏦 Semua Transfer</option>';
+        listRek.concat(extraRek).forEach(function(rk) {
+          var v = 'REK:' + rk;
+          validValues.push(v);
+          fHtml += '<option value="' + escapeHtml(v) + '">🏦 Transfer &middot; ' + escapeHtml(rk) + '</option>';
+        });
+        if (hasEmptyTransfer) {
+          validValues.push('REK:__EMPTY__');
+          fHtml += '<option value="REK:__EMPTY__">🏦 Transfer &middot; ' + escapeHtml(LABEL_REKENING_BELUM_DIPILIH) + '</option>';
+        }
+        fSel.innerHTML = fHtml;
+        if (validValues.indexOf(curVal) !== -1) {
+          fSel.value = curVal;
+        } else {
+          APP_STATE[ft.stateKey] = 'ALL';
+          fSel.value = 'ALL';
+        }
+      });
+    }
+
+    function matchesOrderPaymentFilter_(o, filterVal) {
+      var fv = String(filterVal || 'ALL');
+      if (!fv || fv === 'ALL') return true;
+      var metode = getOrderMetode(o);
+      if (fv === 'TUNAI') return metode === 'Tunai';
+      if (fv === 'TEMPO') return metode === 'Tempo';
+      if (fv === 'TRANSFER_ALL') return metode === 'Transfer';
+      if (fv === 'REK:__EMPTY__') return metode === 'Transfer' && !getOrderRekeningTujuan(o);
+      if (fv.indexOf('REK:') === 0) {
+        if (metode !== 'Transfer') return false;
+        var targetRek = fv.slice(4).trim().toLowerCase();
+        return getOrderRekeningTujuan(o).toLowerCase() === targetRek;
+      }
+      return true;
+    }
+
+    function onOrderPaymentFilterChange(targetView) {
+      if (targetView === 'bos') {
+        var bSel = document.getElementById('bosOrderPaymentFilter');
+        APP_STATE.orderPaymentFilterBos = bSel ? bSel.value : 'ALL';
+        renderBosView();
+      } else {
+        var aSel = document.getElementById('adminOrderPaymentFilter');
+        APP_STATE.orderPaymentFilterAdmin = aSel ? aSel.value : 'ALL';
+        renderAdminOrderList();
+      }
+    }
+
     /**
      * Mirror dari hitungRingkasanSupirHarian_() di Code.gs (dipakai mock lokal & fallback browser).
      */
-    function hitungRingkasanSupirClient_(ordersSupir, expSupir, tarifUangMakan, tambahanSupir) {
+    function hitungRingkasanSupirClient_(ordersSupir, expSupir, tarifUangMakan, tambahanSupir, daftarRekening) {
       var listOrders = ordersSupir || [];
       var listExp = expSupir || [];
       var listTambahan = tambahanSupir || [];
@@ -2824,10 +3132,11 @@
       r.Sisa_Bersih_Setoran =
         r.Uang_Tunai_Di_Supir - r.Biaya_Isi_Belum_Setor - r.Bensin_Belum_Diperhitungkan - r.Lainnya_Belum_Diperhitungkan - r.Bagi_Hasil_Belum_Diperhitungkan - r.Uang_Makan_Belum_Diperhitungkan;
       r.Bos_Bayar_Selisih = r.Sisa_Bersih_Setoran < 0 ? Math.abs(r.Sisa_Bersih_Setoran) : 0;
+      r.Rincian_Transfer_Per_Rekening = hitungRincianTransferClient_(listOrders, listTambahan, daftarRekening);
       return r;
     }
 
-    function hitungRingkasanHarianTotalClient_(setoranList) {
+    function hitungRingkasanHarianTotalClient_(setoranList, ordersHarian, tambahanHarian, daftarRekening) {
       var list = setoranList || [];
       var tot = {
         Jumlah_Supir_Aktif: 0, Ritase_Selesai: 0, Ritase_Belum_Setor: 0,
@@ -2835,6 +3144,7 @@
         Semua_Sudah_Setor: list.length > 0,
         Jumlah_Tunai: 0, Jumlah_Tunai_Belum_Setor: 0, Jumlah_Transfer: 0, Jumlah_Tempo: 0,
         Total_Tunai: 0, Uang_Tunai_Di_Supir: 0, Total_Transfer: 0, Total_Tempo: 0,
+        Rincian_Transfer_Per_Rekening: [],
         Total_Biaya_Isi_Air: 0, Biaya_Isi_Belum_Setor: 0,
         Total_Bensin_Potong_Setoran: 0, Total_Bensin_Supir: 0, Total_Bensin_Kas_Bos: 0, Bensin_Belum_Diperhitungkan: 0,
         Total_Lainnya_Potong_Setoran: 0, Total_Lainnya_Supir: 0, Total_Lainnya_Kas_Bos: 0, Lainnya_Belum_Diperhitungkan: 0,
@@ -2883,12 +3193,36 @@
       tot.Total_Bensin_Supir = tot.Total_Bensin_Potong_Setoran;
       tot.Total_Lainnya_Supir = tot.Total_Lainnya_Potong_Setoran;
       tot.Bos_Bayar_Selisih = tot.Sisa_Bersih_Setoran < 0 ? Math.abs(tot.Sisa_Bersih_Setoran) : 0;
+      if (Array.isArray(ordersHarian) || Array.isArray(tambahanHarian)) {
+        tot.Rincian_Transfer_Per_Rekening = hitungRincianTransferClient_(ordersHarian || [], tambahanHarian || [], daftarRekening);
+      } else {
+        var merged = {};
+        var mKeys = [];
+        list.forEach(function(s) {
+          (s.Rincian_Transfer_Per_Rekening || []).forEach(function(it) {
+            var grp = resolveRekeningGroupClient_(it.Rekening, daftarRekening);
+            var k = grp.toLowerCase();
+            if (!merged[k]) {
+              merged[k] = { Rekening: grp, Jumlah_Transaksi: 0, Total_Nominal: 0 };
+              mKeys.push(k);
+            }
+            merged[k].Jumlah_Transaksi += (it.Jumlah_Transaksi || 0);
+            merged[k].Total_Nominal += (it.Total_Nominal || 0);
+          });
+        });
+        tot.Rincian_Transfer_Per_Rekening = mKeys.map(function(k) { return merged[k]; });
+      }
       return tot;
     }
 
     /** Ringkasan pembayaran per supir (pakai data backend terbaru bila tersedia, fallback hitung di browser). */
     function getSupirBayar_(s, ordersHarian) {
-      if (s && typeof s.Total_Pendapatan_Supir === 'number' && typeof s.Total_Lainnya_Potong_Setoran === 'number') {
+      if (
+        s &&
+        typeof s.Total_Pendapatan_Supir === 'number' &&
+        typeof s.Total_Lainnya_Potong_Setoran === 'number' &&
+        Array.isArray(s.Rincian_Transfer_Per_Rekening)
+      ) {
         return s;
       }
       var d = APP_STATE.dashboard;
@@ -2911,21 +3245,27 @@
         d && d.master ? d.master.supir : [],
         d && typeof d.uangMakanDefault === 'number' ? d.uangMakanDefault : 20000
       );
-      return Object.assign({}, s, hitungRingkasanSupirClient_(listOrd, listExp, tarif, listTmb));
+      return Object.assign({}, s, hitungRingkasanSupirClient_(listOrd, listExp, tarif, listTmb, getDaftarRekeningClient_()));
     }
 
     function getRingkasanHarian_(d) {
-      if (d && d.ringkasanPembayaranHarian && typeof d.ringkasanPembayaranHarian.Total_Lainnya_Potong_Setoran === 'number') {
+      if (
+        d &&
+        d.ringkasanPembayaranHarian &&
+        typeof d.ringkasanPembayaranHarian.Total_Lainnya_Potong_Setoran === 'number' &&
+        Array.isArray(d.ringkasanPembayaranHarian.Rincian_Transfer_Per_Rekening)
+      ) {
         return d.ringkasanPembayaranHarian;
       }
       var perSup = ((d && d.setoranPerSupir) || []).map(function(s) {
         return getSupirBayar_(s, d && d.ordersHarian);
       });
-      return hitungRingkasanHarianTotalClient_(perSup);
+      return hitungRingkasanHarianTotalClient_(perSup, d && d.ordersHarian, d && d.pemasukanTambahanHarian, getDaftarRekeningClient_());
     }
 
     function getMetodeBadgeHtml(o, large) {
       var metode = getOrderMetode(o);
+      var rek = getOrderRekeningTujuan(o);
       var lunas = getOrderStatusLunas(o);
       var size = large ? 'text-sm px-3 py-1' : 'text-[11px] px-2 py-0.5';
       var metodeCls = {
@@ -2934,10 +3274,13 @@
         'Tempo': 'bg-violet-50 text-violet-800 border-violet-300'
       }[metode];
       var icon = { 'Tunai': '💵', 'Transfer': '🏦', 'Tempo': '🗓️' }[metode];
+      var metodeLabel = (metode === 'Transfer' && rek)
+        ? ('Transfer &middot; <span class="underline decoration-cyan-400 underline-offset-2">' + escapeHtml(rek) + '</span>')
+        : escapeHtml(metode);
       var lunasCls = lunas === 'Lunas'
         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
         : 'bg-rose-50 text-rose-700 border-rose-300';
-      return '<span class="inline-block font-extrabold border rounded-md ' + size + ' ' + metodeCls + '">' + icon + ' ' + metode + '</span>' +
+      return '<span class="inline-block font-extrabold border rounded-md ' + size + ' ' + metodeCls + '">' + icon + ' ' + metodeLabel + '</span>' +
         ' <span class="inline-block font-extrabold border rounded-md ' + size + ' ' + lunasCls + '">' + escapeHtml(lunas) + '</span>';
     }
 
@@ -3247,6 +3590,8 @@
       }
 
       var metode = getOrderMetode(raw);
+      var rekNota = getOrderRekeningTujuan(raw);
+      var metodeLabelNota = (metode === 'Transfer' && rekNota) ? ('Transfer · ' + rekNota) : metode;
       var statusLunas = getOrderStatusLunas(raw);
       var idNota = String(raw.ID_Order || raw.ID_Tambahan || '');
       var hargaNota = isTambahan ? (Number(raw.Nominal_Total !== undefined ? raw.Nominal_Total : raw.Harga_Jual) || 0) : (Number(raw.Harga_Jual) || 0);
@@ -3270,6 +3615,8 @@
         Satuan_Jumlah: isTambahan ? '1 Jasa' : '1 Rit',
         Harga_Jual: hargaNota,
         Metode_Bayar: metode,
+        Rekening_Tujuan: rekNota,
+        Metode_Bayar_Label: metodeLabelNota,
         Status_Lunas: statusLunas,
         Is_Lunas: statusLunas === 'Lunas'
       };
@@ -3294,7 +3641,7 @@
         '  Jumlah : ' + (nota.Satuan_Jumlah || '1 Rit'),
         '--------------------------------',
         '*TOTAL HARGA  : ' + formatRp(nota.Harga_Jual) + '*',
-        'Metode Bayar : ' + nota.Metode_Bayar,
+        'Metode Bayar : ' + (nota.Metode_Bayar_Label || nota.Metode_Bayar),
         'Status       : *' + stampText + '*',
         '================================',
         'Terima kasih atas kepercayaan Anda menggunakan layanan air bersih ' + NOTA_INFO_USAHA.nama + '.'
@@ -3398,9 +3745,12 @@
         '<div class="pt-2 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-dashed border-slate-300">' +
           '<div class="space-y-1">' +
             '<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">Metode Pembayaran</span>' +
-            '<span class="inline-block px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 font-extrabold text-slate-900 text-sm">' +
-              escapeHtml(nota.Metode_Bayar) +
-            '</span>' +
+            '<div class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 font-extrabold text-slate-900 text-sm">' +
+              '<span>' + escapeHtml(nota.Metode_Bayar) + '</span>' +
+              ((nota.Metode_Bayar === 'Transfer' && nota.Rekening_Tujuan)
+                ? ('<span class="px-2 py-0.5 rounded-md bg-cyan-100 text-cyan-900 border border-cyan-300 text-xs font-extrabold">&middot; ' + escapeHtml(nota.Rekening_Tujuan) + '</span>')
+                : '') +
+            '</div>' +
           '</div>' +
           '<div class="self-start sm:self-center py-1 pr-1">' +
             '<div class="inline-block border-4 double rounded-2xl px-5 py-2 font-extrabold tracking-widest uppercase text-lg sm:text-2xl shadow-sm transform -rotate-3 ' + stampCls + '">' +
@@ -3725,7 +4075,10 @@
       ctx.font = '800 15px ' + fontFamily;
       ctx.fillText('METODE PEMBAYARAN', padX, y + 20);
 
-      drawRoundedRectCanvas_(ctx, padX, y + 32, 200, 50, 14);
+      var metodeCanvasLabel = nota.Metode_Bayar_Label || nota.Metode_Bayar;
+      ctx.font = '800 22px ' + fontFamily;
+      var metodePillW = Math.max(200, Math.round(ctx.measureText(metodeCanvasLabel).width + 56));
+      drawRoundedRectCanvas_(ctx, padX, y + 32, metodePillW, 50, 14);
       ctx.fillStyle = '#f1f5f9';
       ctx.fill();
       ctx.strokeStyle = '#cbd5e1';
@@ -3735,7 +4088,7 @@
       ctx.fillStyle = '#0f172a';
       ctx.font = '800 22px ' + fontFamily;
       ctx.textAlign = 'center';
-      ctx.fillText(nota.Metode_Bayar, padX + 100, y + 65);
+      ctx.fillText(metodeCanvasLabel, padX + Math.round(metodePillW / 2), y + 65);
 
       // Stempel visual miring di sisi kanan
       var stampLabel = nota.Is_Lunas ? 'LUNAS' : 'BELUM LUNAS / TEMPO';
@@ -3813,6 +4166,7 @@
       }
 
       initReportSelectControls();
+      populateRekeningControls_();
 
       var urlParams = new URLSearchParams(window.location.search || '');
       var hasOrderParam = urlParams.has('orderId');
@@ -4042,6 +4396,10 @@
 
           document.getElementById('setupPromptSection').classList.add('hidden');
           APP_STATE.dashboard = data;
+          if (Array.isArray(data.daftarRekening) && data.daftarRekening.length) {
+            APP_STATE.daftarRekening = data.daftarRekening;
+          }
+          populateRekeningControls_();
 
           // Sinkronkan seluruh kontrol tanggal/bulan/tahun
           document.getElementById('adminFilterDate').value = data.filterDate;
@@ -4556,12 +4914,21 @@
       var lunas = statusLunasFromMetode(metode);
       var badge = document.getElementById('ordStatusLunasBadge');
       var hint = document.getElementById('ordMetodeBayarHint');
+      var rekBox = document.getElementById('ordRekeningTujuanBox');
       badge.textContent = lunas;
       badge.className = 'text-[11px] font-extrabold px-2 py-0.5 rounded-full border ' +
         (lunas === 'Lunas' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-rose-50 text-rose-700 border-rose-300');
+      if (rekBox) {
+        if (metode === 'Transfer') {
+          populateRekeningControls_();
+          rekBox.classList.remove('hidden');
+        } else {
+          rekBox.classList.add('hidden');
+        }
+      }
       var hints = {
         'Tunai': 'Status pembayaran otomatis: <b>Lunas</b>. Uang tunai dipegang supir dan masuk hitungan setoran.',
-        'Transfer': 'Status pembayaran otomatis: <b>Lunas</b>. Pelanggan transfer langsung ke rekening Bos (tidak lewat supir).',
+        'Transfer': 'Status pembayaran otomatis: <b>Lunas</b>. Pelanggan transfer langsung ke rekening Bos yang dipilih.',
         'Tempo': 'Status pembayaran otomatis: <b>Belum Lunas</b>. Order masuk Daftar Piutang / Tempo sampai ditandai lunas.'
       };
       hint.innerHTML = hints[metode];
@@ -4579,6 +4946,8 @@
         return;
       }
 
+      var metodeOrder = normalizeMetodeBayarClient(document.getElementById('ordMetodeBayar').value);
+      var rekOrderEl = document.getElementById('ordRekeningTujuan');
       var payload = {
         Tanggal: document.getElementById('adminFilterDate').value,
         Pelanggan: document.getElementById('ordNamaPelanggan').value.trim(),
@@ -4594,7 +4963,8 @@
         Harga_Jual: Number(document.getElementById('ordHargaJual').value || 0),
         Biaya_Isi_Air: Number(document.getElementById('ordBiayaIsi').value || 0),
         Bagi_Hasil_Supir: Number(document.getElementById('ordBagiHasil').value || 0),
-        Metode_Bayar: normalizeMetodeBayarClient(document.getElementById('ordMetodeBayar').value),
+        Metode_Bayar: metodeOrder,
+        Rekening_Tujuan: (metodeOrder === 'Transfer' && rekOrderEl) ? rekOrderEl.value : '',
         Satu_Pengisian: (document.getElementById('ordSatuPengisian') && document.getElementById('ordSatuPengisian').checked) ? 'Ya' : 'Tidak'
       };
 
@@ -4676,13 +5046,22 @@
 
     function renderAdminOrderList() {
       var d = APP_STATE.dashboard;
-      var orders = d.ordersHarian || [];
+      var allOrders = d.ordersHarian || [];
+      var filterVal = APP_STATE.orderPaymentFilterAdmin || 'ALL';
+      var orders = allOrders.filter(function(o) { return matchesOrderPaymentFilter_(o, filterVal); });
+
       document.getElementById('orderListDateLabel').textContent = 'Tanggal Operasional: ' + d.filterDate;
-      document.getElementById('orderCountBadge').textContent = orders.length + ' Order';
+      document.getElementById('orderCountBadge').textContent = (filterVal === 'ALL')
+        ? (allOrders.length + ' Order')
+        : (orders.length + ' / ' + allOrders.length + ' Order');
 
       var container = document.getElementById('adminOrdersContainer');
-      if (!orders.length) {
+      if (!allOrders.length) {
         container.innerHTML = '<div class="p-10 text-center text-slate-400 text-sm font-semibold">Belum ada order pengantaran pada tanggal ini.</div>';
+        return;
+      }
+      if (!orders.length) {
+        container.innerHTML = '<div class="p-10 text-center text-slate-400 text-sm font-semibold">Tidak ada order dengan filter pembayaran/rekening terpilih pada tanggal ini.</div>';
         return;
       }
 
@@ -4747,9 +5126,24 @@
       }
     }
 
+    function buildTransferBreakdownInlineHtml_(rincianList, isLarge) {
+      var list = Array.isArray(rincianList) ? rincianList : [];
+      if (!list.length) return '';
+      var rowCls = isLarge ? 'text-xs sm:text-sm py-0.5' : 'text-[11px] py-0.5';
+      var rows = list.map(function(it) {
+        return '<div class="flex items-center justify-between gap-2 ' + rowCls + '">' +
+          '<span class="text-cyan-900 font-semibold truncate">&bull; ' + escapeHtml(it.Rekening) + ' <span class="text-cyan-700/80">(' + (it.Jumlah_Transaksi || 0) + 'x)</span></span>' +
+          '<b class="text-cyan-950 font-extrabold shrink-0">' + formatRp(it.Total_Nominal) + '</b>' +
+        '</div>';
+      }).join('');
+      return '<div class="mt-1.5 pt-1.5 border-t border-cyan-200/80 bg-cyan-50/60 rounded-lg px-2 py-1 space-y-0.5">' +
+        rows +
+      '</div>';
+    }
+
     /**
-     * Kotak ringkasan setoran harian lengkap (Tunai di Supir, Transfer ke Bos, (-) Biaya Isi Air,
-     * (-) Bensin Potong Setoran, (-) Pendapatan Supir [Bagi Hasil + Uang Makan], (=) Sisa Bersih Setoran ke Bos).
+     * Kotak ringkasan setoran harian lengkap (Tunai di Supir, Transfer ke Bos + rincian per rekening,
+     * (-) Biaya Isi Air, (-) Bensin/Lainnya Potong Setoran, (-) Pendapatan Supir [Bagi Hasil + Uang Makan], (=) Sisa Bersih Setoran ke Bos).
      * Dipakai di panel Setoran Admin (isLarge=false) dan Mode Bos (isLarge=true).
      */
     function buildPaymentSummaryHtml_(r, isLarge, titleText) {
@@ -4790,6 +5184,7 @@
             '<span class="block font-bold text-slate-500 ' + lbl + '">🏦 Total Transfer ke Bos</span>' +
             '<b class="block text-cyan-800 ' + val + '">' + formatRp(r.Total_Transfer) + '</b>' +
             '<span class="block text-slate-400 ' + sub + '">' + (r.Jumlah_Transfer || 0) + ' transaksi (langsung rek. Bos)</span>' +
+            buildTransferBreakdownInlineHtml_(r.Rincian_Transfer_Per_Rekening, isLarge) +
           '</div>' +
           '<div class="bg-white rounded-xl border border-slate-200 ' + pad + '">' +
             '<span class="block font-bold text-slate-500 ' + lbl + '">&minus; Biaya Isi Air</span>' +
@@ -4991,6 +5386,7 @@
             '<div class="flex justify-between gap-2"><span class="text-slate-600">💵 Uang Tunai di Supir</span><b class="text-lime-800">' + formatRp(s.Uang_Tunai_Di_Supir) + '</b></div>' +
             (semuaSudah && (s.Total_Tunai || 0) > 0 ? '<div class="flex justify-between gap-2 text-[11px] text-slate-400"><span>(Tunai hari ini sudah disetor)</span><span>' + formatRp(s.Total_Tunai) + '</span></div>' : '') +
             '<div class="flex justify-between gap-2"><span class="text-slate-500">🏦 Transfer langsung ke Bos</span><b class="text-cyan-800">' + formatRp(s.Total_Transfer) + '</b></div>' +
+            buildTransferBreakdownInlineHtml_(s.Rincian_Transfer_Per_Rekening, false) +
             '<div class="border-t border-dashed border-slate-200 my-1"></div>' +
             '<div class="flex justify-between gap-2"><span class="text-slate-600">(&minus;) Biaya Isi Air' + (semuaSudah ? ' (selesai)' : '') + '</span><b class="text-slate-800">&minus; ' + formatRp(biayaIsiRow) + '</b></div>' +
             '<div class="flex justify-between gap-2"><span class="text-slate-600">(&minus;) Bensin (Potong Setoran)' + (semuaSudah ? ' (selesai)' : '') + '</span><b class="text-rose-700">&minus; ' + formatRp(bensinRow) + '</b></div>' +
@@ -5141,12 +5537,103 @@
     }
 
     function markOrderLunasClick(orderId) {
-      if (!confirm('Tandai order ' + orderId + ' sudah LUNAS dibayar pelanggan?')) return;
-      showLoading('Menandai order lunas...');
-      apiPost('markOrderLunas', { orderId: orderId, statusLunas: 'Lunas' })
+      if (!orderId) return;
+      var d = APP_STATE.dashboard;
+      var targetLower = String(orderId).trim().toLowerCase();
+      var item = null;
+      if (d && Array.isArray(d.daftarPiutang)) {
+        item = d.daftarPiutang.find(function(p) {
+          return String(p.ID_Order || p.ID_Tambahan || '').trim().toLowerCase() === targetLower;
+        });
+      }
+      if (!item && d && Array.isArray(d.pemasukanTambahanHarian)) {
+        var tFound = d.pemasukanTambahanHarian.find(function(t) {
+          return String(t.ID_Tambahan || '').trim().toLowerCase() === targetLower;
+        });
+        if (tFound) {
+          item = {
+            ID_Order: tFound.ID_Tambahan,
+            Pelanggan: tFound.Pelanggan,
+            Kapasitas: tFound.Keterangan || 'Jasa Tambahan',
+            Harga_Jual: tFound.Nominal_Total
+          };
+        }
+      }
+      if (!item && d && Array.isArray(d.ordersHarian)) {
+        item = d.ordersHarian.find(function(o) {
+          return String(o.ID_Order || '').trim().toLowerCase() === targetLower;
+        });
+      }
+
+      APP_STATE.activeLunasTarget = {
+        orderId: String(orderId).trim(),
+        pelanggan: item ? (item.Pelanggan || '-') : orderId,
+        nominal: item ? (Number(item.Harga_Jual || item.Nominal_Total) || 0) : 0
+      };
+
+      populateRekeningControls_();
+      document.getElementById('lunasModalSubtitle').textContent = orderId + ' • Pelunasan Tempo / Piutang';
+      document.getElementById('lunasPelangganLabel').textContent = APP_STATE.activeLunasTarget.pelanggan;
+      document.getElementById('lunasNominalDisplay').textContent = formatRp(APP_STATE.activeLunasTarget.nominal);
+      selectLunasMetodePelunasan('Tunai');
+
+      var modal = document.getElementById('lunasModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLunasModal() {
+      APP_STATE.activeLunasTarget = null;
+      var modal = document.getElementById('lunasModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function selectLunasMetodePelunasan(metode) {
+      var m = (metode === 'Transfer') ? 'Transfer' : 'Tunai';
+      APP_STATE.lunasMetodePelunasan = m;
+      var btnTunai = document.getElementById('lunasBtnTunai');
+      var btnTrf = document.getElementById('lunasBtnTransfer');
+      var rekBox = document.getElementById('lunasRekeningBox');
+
+      var activeCls = 'py-3 px-3 rounded-xl border-2 text-center font-extrabold text-xs sm:text-sm transition bg-violet-700 border-violet-700 text-white shadow-sm';
+      var idleCls = 'py-3 px-3 rounded-xl border-2 text-center font-extrabold text-xs sm:text-sm transition bg-white border-slate-200 text-slate-700 hover:border-violet-300';
+
+      if (btnTunai) btnTunai.className = (m === 'Tunai') ? activeCls : idleCls;
+      if (btnTrf) btnTrf.className = (m === 'Transfer') ? activeCls : idleCls;
+      if (rekBox) {
+        if (m === 'Transfer') rekBox.classList.remove('hidden');
+        else rekBox.classList.add('hidden');
+      }
+    }
+
+    function handleSubmitMarkLunas(e) {
+      e.preventDefault();
+      var ctx = APP_STATE.activeLunasTarget;
+      if (!ctx || !ctx.orderId) return;
+
+      var metodePelunasan = (APP_STATE.lunasMetodePelunasan === 'Transfer') ? 'Transfer' : 'Tunai';
+      var rekSel = document.getElementById('lunasRekeningTujuan');
+      var rekeningTujuan = (metodePelunasan === 'Transfer' && rekSel) ? rekSel.value : '';
+
+      showLoading('Menyimpan pelunasan ' + ctx.orderId + '...');
+      apiPost('markOrderLunas', {
+        orderId: ctx.orderId,
+        statusLunas: 'Lunas',
+        metodePelunasan: metodePelunasan,
+        rekeningTujuan: rekeningTujuan
+      })
         .then(function() {
           hideLoading();
-          showToast('Order ' + orderId + ' ditandai Lunas.', 'success');
+          closeLunasModal();
+          showToast(
+            'Tagihan ' + ctx.orderId + ' ditandai Lunas (' +
+              (metodePelunasan === 'Transfer' && rekeningTujuan ? ('Transfer · ' + rekeningTujuan) : metodePelunasan) +
+            ').',
+            'success'
+          );
           reloadDashboardData();
         })
         .catch(function(err) {
@@ -5349,8 +5836,23 @@
       el.className = bos >= 0 ? 'text-base font-extrabold text-emerald-700' : 'text-base font-extrabold text-rose-600';
     }
 
+    function onTambahanMetodeBayarChange() {
+      var sel = document.getElementById('tmbMetodeBayar');
+      var box = document.getElementById('tmbRekeningTujuanBox');
+      if (!sel || !box) return;
+      var metode = normalizeMetodeBayarClient(sel.value);
+      if (metode === 'Transfer') {
+        populateRekeningControls_();
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
     function handleSavePemasukanTambahan(e) {
       e.preventDefault();
+      var metodeTmb = normalizeMetodeBayarClient(document.getElementById('tmbMetodeBayar').value);
+      var rekTmbEl = document.getElementById('tmbRekeningTujuan');
       var payload = {
         Tanggal: document.getElementById('tmbTanggal').value,
         Pelanggan: document.getElementById('tmbPelanggan').value.trim(),
@@ -5358,7 +5860,8 @@
         Keterangan: document.getElementById('tmbKeterangan').value.trim(),
         Nominal_Total: Number(document.getElementById('tmbNominalTotal').value || 0),
         Bagi_Hasil_Supir: Number(document.getElementById('tmbBagiHasil').value || 0),
-        Metode_Bayar: normalizeMetodeBayarClient(document.getElementById('tmbMetodeBayar').value)
+        Metode_Bayar: metodeTmb,
+        Rekening_Tujuan: (metodeTmb === 'Transfer' && rekTmbEl) ? rekTmbEl.value : ''
       };
 
       showLoading('Menyimpan pemasukan tambahan...');
@@ -5368,6 +5871,7 @@
           document.getElementById('tmbPelanggan').value = '';
           document.getElementById('tmbKeterangan').value = '';
           document.getElementById('tmbMetodeBayar').value = 'Tunai';
+          onTambahanMetodeBayarChange();
           recalculateTambahanBos();
           showToast((res && res.message) ? res.message : 'Pemasukan tambahan berhasil disimpan!', 'success');
           reloadDashboardData();
@@ -5963,6 +6467,11 @@
             if (res.setoranPerSupir) APP_STATE.dashboard.setoranPerSupir = res.setoranPerSupir;
             if (res.ringkasanPembayaranHarian) APP_STATE.dashboard.ringkasanPembayaranHarian = res.ringkasanPembayaranHarian;
             if (res.logSetoranHarian) APP_STATE.dashboard.logSetoranHarian = res.logSetoranHarian;
+            if (Array.isArray(res.daftarRekening) && res.daftarRekening.length) {
+              APP_STATE.daftarRekening = res.daftarRekening;
+              APP_STATE.dashboard.daftarRekening = res.daftarRekening;
+            }
+            populateRekeningControls_();
 
             renderReportSection('admin');
             renderBosView();
@@ -6196,6 +6705,7 @@
               '<div class="flex justify-between text-base"><span class="text-slate-600">💵 Uang Tunai di Supir:</span><b class="text-lime-800">' + formatRp(s.Uang_Tunai_Di_Supir) + '</b></div>' +
               (semuaSudah && (s.Total_Tunai || 0) > 0 ? '<div class="flex justify-between text-sm text-slate-400"><span>(Tunai hari ini sudah disetor)</span><span>' + formatRp(s.Total_Tunai) + '</span></div>' : '') +
               '<div class="flex justify-between text-base"><span class="text-slate-600">🏦 Total Transfer ke Bos:</span><b class="text-cyan-800">' + formatRp(s.Total_Transfer) + '</b></div>' +
+              buildTransferBreakdownInlineHtml_(s.Rincian_Transfer_Per_Rekening, true) +
               '<div class="border-t border-dashed border-slate-200 my-1"></div>' +
               '<div class="flex justify-between text-base"><span class="text-slate-600">(&minus;) Biaya Isi Air:</span><b class="text-slate-800">&minus; ' + formatRp(biayaIsiRow) + '</b></div>' +
               '<div class="flex justify-between text-base"><span class="text-slate-600">(&minus;) Bensin (Potong Setoran):</span><b class="text-rose-700">&minus; ' + formatRp(bensinRow) + '</b></div>' +
@@ -6225,11 +6735,17 @@
 
       renderBosPengeluaranList_();
 
-      var ordList = d.ordersHarian || [];
-      document.getElementById('bosOrderCountBadge').textContent = ordList.length + ' Order';
+      var allBosOrders = d.ordersHarian || [];
+      var bosFilterVal = APP_STATE.orderPaymentFilterBos || 'ALL';
+      var ordList = allBosOrders.filter(function(o) { return matchesOrderPaymentFilter_(o, bosFilterVal); });
+      document.getElementById('bosOrderCountBadge').textContent = (bosFilterVal === 'ALL')
+        ? (allBosOrders.length + ' Order')
+        : (ordList.length + ' / ' + allBosOrders.length + ' Order');
       var bosOrdEl = document.getElementById('bosOrdersList');
-      if (!ordList.length) {
+      if (!allBosOrders.length) {
         bosOrdEl.innerHTML = '<div class="p-8 rounded-2xl bg-slate-50 text-center text-slate-500 font-bold text-lg">Belum ada order pada tanggal ' + escapeHtml(d.filterDate) + '.</div>';
+      } else if (!ordList.length) {
+        bosOrdEl.innerHTML = '<div class="p-8 rounded-2xl bg-slate-50 text-center text-slate-500 font-bold text-lg">Tidak ada order dengan filter pembayaran/rekening terpilih pada tanggal ' + escapeHtml(d.filterDate) + '.</div>';
       } else {
         var oHtml = '';
         ordList.forEach(function(o) {
@@ -6375,6 +6891,9 @@
           APP_STATE.supirDashboard = res;
           APP_STATE.authSupirName = res.supirName || APP_STATE.authSupirName;
           APP_STATE.currentSupirRingkasan = res.ringkasanHariIni || null;
+          if (Array.isArray(res.daftarRekening) && res.daftarRekening.length) {
+            APP_STATE.daftarRekening = res.daftarRekening;
+          }
 
           // Jika supir sedang membuka detail 1 order, segarkan data order tersebut juga
           if (APP_STATE.currentSupirOrder && !document.getElementById('supirOrderCard').classList.contains('hidden')) {
@@ -6515,10 +7034,12 @@
       } else {
         var tHtml = '<p class="text-xs font-extrabold uppercase text-teal-900 pt-1">🧼 Jasa Tambahan Anda Hari Ini (' + tmbList.length + '):</p>';
         tmbList.forEach(function(t) {
+          var tRek = getOrderRekeningTujuan(t);
+          var tMetodeTxt = (getOrderMetode(t) === 'Transfer' && tRek) ? ('Transfer · ' + tRek) : t.Metode_Bayar;
           tHtml += '<div class="rounded-2xl border border-teal-200 bg-teal-50/60 p-3.5 flex items-center justify-between gap-2">' +
             '<div class="min-w-0">' +
               '<p class="font-extrabold text-slate-900 text-sm break-words">' + escapeHtml(t.Pelanggan) + ' &mdash; <span class="text-teal-800">' + escapeHtml(t.Keterangan) + '</span></p>' +
-              '<p class="text-xs text-slate-600">Pembayaran: <b>' + escapeHtml(t.Metode_Bayar) + '</b> (' + formatRp(t.Nominal_Total) + ')</p>' +
+              '<p class="text-xs text-slate-600">Pembayaran: <b>' + escapeHtml(tMetodeTxt) + '</b> (' + formatRp(t.Nominal_Total) + ')</p>' +
             '</div>' +
             '<div class="text-right shrink-0">' +
               '<span class="text-[10px] font-bold uppercase text-teal-700 block">Hak Anda</span>' +
@@ -6545,6 +7066,7 @@
         APP_STATE.currentSupirOrder = found;
         APP_STATE.currentSupirRingkasan = sd.ringkasanHariIni || APP_STATE.currentSupirRingkasan;
         APP_STATE.supirMetodeBayar = normalizeMetodeBayarClient(found.Metode_Bayar);
+        APP_STATE.supirRekeningTujuan = getOrderRekeningTujuan(found) || (getDaftarRekeningClient_()[0] || '');
         APP_STATE.pendingCompressedPhoto = '';
         document.getElementById('supirFotoInput').value = '';
         document.getElementById('supirPhotoPreviewBox').classList.add('hidden');
@@ -6636,9 +7158,13 @@
             return;
           }
 
+          if (Array.isArray(res.daftarRekening) && res.daftarRekening.length) {
+            APP_STATE.daftarRekening = res.daftarRekening;
+          }
           APP_STATE.currentSupirOrder = res.order;
           APP_STATE.currentSupirRingkasan = res.ringkasanHariIni || buildFallbackSupirRingkasan_(res.order);
           APP_STATE.supirMetodeBayar = normalizeMetodeBayarClient(res.order.Metode_Bayar);
+          APP_STATE.supirRekeningTujuan = getOrderRekeningTujuan(res.order) || (getDaftarRekeningClient_()[0] || '');
           APP_STATE.pendingCompressedPhoto = '';
           APP_STATE.pendingSupirBensinPhoto = '';
           document.getElementById('supirFotoInput').value = '';
@@ -6740,9 +7266,10 @@
             ' (Bagi Hasil ' + formatRp(rk.Total_Bagi_Hasil_Supir) + ' + Uang Makan ' + formatRp(rk.Uang_Makan_Otomatis) + ')';
         }
         var metodeSelesai = getOrderMetode(o);
+        var rekSelesai = getOrderRekeningTujuan(o);
         var metodeInfo = {
           'Tunai': '💵 Pembayaran: TUNAI — uang diterima supir, disetor ke Admin/Bos.',
-          'Transfer': '🏦 Pembayaran: TRANSFER — pelanggan transfer langsung ke rekening Bos.',
+          'Transfer': '🏦 Pembayaran: TRANSFER' + (rekSelesai ? (' (' + rekSelesai + ')') : '') + ' — pelanggan transfer langsung ke rekening Bos.',
           'Tempo': '🗓️ Pembayaran: TEMPO — pelanggan bayar belakangan (Belum Lunas).'
         };
         rewardMetodeEl.textContent = metodeInfo[metodeSelesai];
@@ -6830,10 +7357,16 @@
     }
 
     /**
-     * Pilihan konfirmasi Metode_Bayar oleh supir sebelum menekan "4. Selesai".
+     * Pilihan konfirmasi Metode_Bayar (+ Rekening Tujuan bila Transfer) oleh supir sebelum menekan "4. Selesai".
      */
     function buildSupirMetodeBayarPickerHtml_() {
       var current = normalizeMetodeBayarClient(APP_STATE.supirMetodeBayar || (APP_STATE.currentSupirOrder && APP_STATE.currentSupirOrder.Metode_Bayar));
+      var listRek = getDaftarRekeningClient_();
+      var curRek = APP_STATE.supirRekeningTujuan || (APP_STATE.currentSupirOrder && getOrderRekeningTujuan(APP_STATE.currentSupirOrder)) || (listRek[0] || '');
+      if (current === 'Transfer' && !APP_STATE.supirRekeningTujuan && curRek) {
+        APP_STATE.supirRekeningTujuan = curRek;
+      }
+
       var opts = [
         { val: 'Tunai', icon: '💵', label: 'Tunai', desc: 'Uang diterima supir' },
         { val: 'Transfer', icon: '🏦', label: 'Transfer', desc: 'Ke rekening Bos' },
@@ -6855,15 +7388,36 @@
           '<span class="block text-[10px] font-semibold ' + (active ? 'text-violet-100' : 'text-slate-500') + '">' + op.desc + '</span>' +
         '</button>';
       });
-      html += '</div>' +
-        (current === 'Tempo' ? '<p class="text-[11px] font-bold text-rose-700">Order akan tercatat <b>Belum Lunas</b> (masuk Daftar Piutang).</p>' : '') +
-      '</div>';
+      html += '</div>';
+
+      if (current === 'Transfer') {
+        html += '<div class="pt-1 space-y-1.5 bg-cyan-50 border border-cyan-300 rounded-xl p-3">' +
+          '<label for="supirRekeningSelect" class="block text-[11px] font-extrabold uppercase text-cyan-950">🏦 Pilih Rekening Tujuan Transfer *</label>' +
+          '<select id="supirRekeningSelect" onchange="selectSupirRekeningTujuan(this.value)" class="w-full border-2 border-cyan-400 rounded-xl px-3 py-2.5 text-sm font-extrabold bg-white text-cyan-950 outline-none">' +
+            listRek.map(function(rk) {
+              return '<option value="' + escapeHtml(rk) + '"' + (rk === curRek ? ' selected' : '') + '>🏦 ' + escapeHtml(rk) + '</option>';
+            }).join('') +
+          '</select>' +
+        '</div>';
+      } else if (current === 'Tempo') {
+        html += '<p class="text-[11px] font-bold text-rose-700">Order akan tercatat <b>Belum Lunas</b> (masuk Daftar Piutang).</p>';
+      }
+
+      html += '</div>';
       return html;
     }
 
     function selectSupirMetodeBayar(metode) {
-      APP_STATE.supirMetodeBayar = normalizeMetodeBayarClient(metode);
+      var m = normalizeMetodeBayarClient(metode);
+      APP_STATE.supirMetodeBayar = m;
+      if (m === 'Transfer' && !APP_STATE.supirRekeningTujuan) {
+        APP_STATE.supirRekeningTujuan = getDaftarRekeningClient_()[0] || '';
+      }
       renderSupirOrderView();
+    }
+
+    function selectSupirRekeningTujuan(rekVal) {
+      APP_STATE.supirRekeningTujuan = String(rekVal || '').trim();
     }
 
     function buildFallbackSupirRingkasan_(o) {
@@ -7162,9 +7716,18 @@
         return;
       }
 
+      var metodeKonfirmasi = '';
+      var rekKonfirmasi = '';
       if (nextStatus === 'Selesai') {
-        var metodeKonfirmasi = normalizeMetodeBayarClient(APP_STATE.supirMetodeBayar || ord.Metode_Bayar);
-        if (!confirm('Selesaikan pengantaran dengan pembayaran: ' + metodeKonfirmasi.toUpperCase() + '?')) return;
+        metodeKonfirmasi = normalizeMetodeBayarClient(APP_STATE.supirMetodeBayar || ord.Metode_Bayar);
+        var rekSelDom = document.getElementById('supirRekeningSelect');
+        rekKonfirmasi = (metodeKonfirmasi === 'Transfer')
+          ? ((rekSelDom && rekSelDom.value) || APP_STATE.supirRekeningTujuan || (getDaftarRekeningClient_()[0] || ''))
+          : '';
+        var labelConfirm = (metodeKonfirmasi === 'Transfer' && rekKonfirmasi)
+          ? ('TRANSFER (' + rekKonfirmasi + ')')
+          : metodeKonfirmasi.toUpperCase();
+        if (!confirm('Selesaikan pengantaran dengan pembayaran: ' + labelConfirm + '?')) return;
       }
 
       showLoading('Mencatat status "' + nextStatus + '"...');
@@ -7172,9 +7735,8 @@
         orderId: ord.ID_Order,
         nextStatus: nextStatus,
         fotoDataUrl: APP_STATE.pendingCompressedPhoto || '',
-        metodeBayar: (nextStatus === 'Selesai')
-          ? normalizeMetodeBayarClient(APP_STATE.supirMetodeBayar || ord.Metode_Bayar)
-          : ''
+        metodeBayar: (nextStatus === 'Selesai') ? metodeKonfirmasi : '',
+        rekeningTujuan: (nextStatus === 'Selesai') ? rekKonfirmasi : undefined
       })
         .then(function(res) {
           hideLoading();
